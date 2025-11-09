@@ -1,6 +1,5 @@
 <?php
 // app/Models/Product.php
-
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -34,7 +33,7 @@ class Product extends Model
     // Scopes
     public function scopeAvailable($query)
     {
-        return $query->where('is_available', true);
+        return $query->where('is_available', true)->where('quantity', '>', 0);
     }
 
     public function scopeWithBids($query)
@@ -48,7 +47,7 @@ class Product extends Model
         if ($this->image) {
             return asset('storage/' . $this->image);
         }
-        return 'https://via.placeholder.com/400x300?text=No+Image+Available';
+        return asset('images/default-product.png');
     }
 
     public function scopeFilter($query, array $filters)
@@ -61,5 +60,11 @@ class Product extends Model
         })->when($filters['category'] ?? null, function ($query, $category) {
             return $query->where('category', $category);
         });
+    }
+
+    // Check if product can be purchased
+    public function canBePurchased($quantity = 1)
+    {
+        return $this->is_available && $this->quantity >= $quantity;
     }
 }

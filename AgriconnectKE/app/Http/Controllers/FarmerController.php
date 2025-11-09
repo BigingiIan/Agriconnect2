@@ -1,6 +1,5 @@
 <?php
 // app/Http/Controllers/FarmerController.php
-
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
@@ -26,7 +25,12 @@ class FarmerController extends Controller
             ->where('status', 'paid')
             ->sum('amount');
 
-        return view('farmer.dashboard', compact('products', 'bids', 'totalSales'));
+        $pendingBidsCount = $bids->where('status', 'pending')->count();
+        $availableProducts = $products->where('is_available', true)->count();
+
+        return view('farmer.dashboard', compact(
+            'products', 'bids', 'totalSales', 'pendingBidsCount', 'availableProducts'
+        ));
     }
 
     public function products()
@@ -37,15 +41,11 @@ class FarmerController extends Controller
 
     public function createProduct()
     {
-        Log::info('Create product form accessed by user: ' . Auth::id());
         return view('farmer.create-product');
     }
 
-
-      public function storeProduct(Request $request)
+    public function storeProduct(Request $request)
     {
-        Log::info('Store product method called by user: ' . Auth::id(), $request->all());
-        
         $request->validate([
             'name' => 'required|string|max:255',
             'description' => 'required|string',
@@ -56,19 +56,13 @@ class FarmerController extends Controller
             'accepts_bids' => 'sometimes|boolean'
         ]);
 
-        Log::info('Validation passed');
-
         try {
             $imagePath = null;
             
-            // Handle image upload
             if ($request->hasFile('image')) {
-                Log::info('Image file detected');
                 $imagePath = $request->file('image')->store('product-images', 'public');
-                Log::info('Image stored at: ' . $imagePath);
             }
 
-            Log::info('Creating product in database');
             $product = Product::create([
                 'farmer_id' => Auth::id(),
                 'name' => $request->name,
@@ -80,16 +74,14 @@ class FarmerController extends Controller
                 'accepts_bids' => $request->has('accepts_bids')
             ]);
 
-            Log::info('Product created successfully with ID: ' . $product->id);
-
             return redirect()->route('farmer.products')->with('success', 'Product listed successfully!');
             
         } catch (\Exception $e) {
             Log::error('Product creation failed: ' . $e->getMessage());
-            Log::error('Stack trace: ' . $e->getTraceAsString());
             return back()->with('error', 'Failed to create product: ' . $e->getMessage())->withInput();
         }
     }
+
     public function bids()
     {
         $bids = Bid::whereHas('product', function($query) {
@@ -110,6 +102,10 @@ class FarmerController extends Controller
             return back()->with('error', 'Unauthorized action.');
         }
 
+        if (!$bid->canBeAccepted() && $request->status === 'accepted') {
+            return back()->with('error', 'This bid cannot be accepted.');
+        }
+
         $bid->update(['status' => $request->status]);
 
         // Create notification for buyer
@@ -122,12 +118,17 @@ class FarmerController extends Controller
 
         // If bid is accepted, create an order
         if ($request->status === 'accepted') {
+            $deliveryService = new \App\Services\DeliveryService();
+            $deliveryCost = $deliveryService->calculateDeliveryCost($bid->buyer, Auth::user());
+
             $order = Order::create([
                 'product_id' => $bid->product_id,
                 'buyer_id' => $bid->buyer_id,
                 'farmer_id' => Auth::id(),
-                'amount' => $bid->amount,
-                'quantity' => 1, // Default quantity for bid acceptance
+                'bid_id' => $bid->id,
+                'amount' => $bid->amount + $deliveryCost,
+                'quantity' => 1,
+                'delivery_cost' => $deliveryCost,
                 'delivery_address' => $bid->buyer->address,
                 'delivery_lat' => $bid->buyer->latitude,
                 'delivery_lng' => $bid->buyer->longitude,
@@ -140,6 +141,9 @@ class FarmerController extends Controller
             if ($bid->product->quantity <= 0) {
                 $bid->product->update(['is_available' => false]);
             }
+
+            // Assign driver
+            $deliveryService->assignDriver($order);
 
             // Notify buyer about order creation
             Notification::create([
@@ -156,7 +160,7 @@ class FarmerController extends Controller
     public function sales()
     {
         $sales = Order::where('farmer_id', Auth::id())
-            ->with('product', 'buyer')
+            ->with('product', 'buyer', 'driver')
             ->latest()
             ->get();
 

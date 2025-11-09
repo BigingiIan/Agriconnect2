@@ -1,6 +1,5 @@
 <?php
 // app/Http/Controllers/BuyerController.php
-
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
@@ -20,7 +19,12 @@ class BuyerController extends Controller
         $bids = Bid::where('buyer_id', $user->id)->with('product')->get();
         $orders = Order::where('buyer_id', $user->id)->with('product', 'farmer')->get();
 
-        return view('buyer.dashboard', compact('products', 'bids', 'orders'));
+        $pendingBids = $bids->where('status', 'pending')->count();
+        $activeOrders = $orders->whereIn('status', ['paid', 'shipped'])->count();
+
+        return view('buyer.dashboard', compact(
+            'products', 'bids', 'orders', 'pendingBids', 'activeOrders'
+        ));
     }
 
     public function market()
@@ -43,6 +47,10 @@ class BuyerController extends Controller
             return back()->with('error', 'You cannot bid on your own product.');
         }
 
+        if (!$product->canBePurchased(1)) {
+            return back()->with('error', 'This product is no longer available.');
+        }
+
         Bid::create([
             'product_id' => $product->id,
             'buyer_id' => Auth::id(),
@@ -57,7 +65,7 @@ class BuyerController extends Controller
             'type' => 'info'
         ]);
 
-        return back()->with('success', 'Bid placed successfully!');
+        return back()->with('success', 'Bid placed successfully! The farmer will review your offer.');
     }
 
     public function purchaseProduct(Request $request, Product $product)
@@ -70,8 +78,13 @@ class BuyerController extends Controller
             return back()->with('error', 'You cannot purchase your own product.');
         }
 
-        // Calculate delivery cost (simplified - in real app, calculate based on distance)
-        $deliveryCost = $this->calculateDeliveryCost(Auth::user());
+        if (!$product->canBePurchased($request->quantity)) {
+            return back()->with('error', 'This product is no longer available in the requested quantity.');
+        }
+
+        // Calculate delivery cost
+        $deliveryService = new \App\Services\DeliveryService();
+        $deliveryCost = $deliveryService->calculateDeliveryCost(Auth::user(), $product->farmer);
 
         // Create order
         $order = Order::create([
@@ -82,8 +95,8 @@ class BuyerController extends Controller
             'quantity' => $request->quantity,
             'delivery_cost' => $deliveryCost,
             'delivery_address' => Auth::user()->address,
-            'delivery_lat' => Auth::user()->latitude,
-            'delivery_lng' => Auth::user()->longitude
+            'delivery_lat' => Auth::user()->latitude ?? -1.2921,
+            'delivery_lng' => Auth::user()->longitude ?? 36.8219
         ]);
 
         // Update product quantity
@@ -92,6 +105,9 @@ class BuyerController extends Controller
         if ($product->quantity <= 0) {
             $product->update(['is_available' => false]);
         }
+
+        // Assign driver
+        $deliveryService->assignDriver($order);
 
         return redirect()->route('buyer.checkout', $order);
     }
@@ -116,15 +132,12 @@ class BuyerController extends Controller
         ]);
 
         // Simulate M-Pesa payment
-        $mpesaReceipt = 'MPESA' . time() . rand(1000, 9999);
+        $mpesaReceipt = 'MPE' . time() . rand(1000, 9999);
 
         $order->update([
             'status' => 'paid',
             'mpesa_receipt' => $mpesaReceipt
         ]);
-
-        // Assign driver (simplified - in real app, find nearest available driver)
-        $this->assignDriver($order);
 
         // Create receipt notification for buyer
         Notification::create([
@@ -132,7 +145,11 @@ class BuyerController extends Controller
             'title' => 'Payment Successful',
             'message' => "Your payment for order #{$order->id} has been processed. Receipt: {$mpesaReceipt}",
             'type' => 'success',
-            'data' => ['order_id' => $order->id, 'receipt' => $mpesaReceipt]
+            'data' => [
+                'order_id' => $order->id, 
+                'receipt' => $mpesaReceipt,
+                'amount' => $order->amount
+            ]
         ]);
 
         // Notify farmer
@@ -143,7 +160,17 @@ class BuyerController extends Controller
             'type' => 'info'
         ]);
 
-        return redirect()->route('buyer.orders')->with('success', 'Payment processed successfully!');
+        // Notify driver if assigned
+        if ($order->driver_id) {
+            Notification::create([
+                'user_id' => $order->driver_id,
+                'title' => 'New Delivery Ready',
+                'message' => "Order #{$order->id} has been paid and is ready for pickup.",
+                'type' => 'info'
+            ]);
+        }
+
+        return redirect()->route('buyer.orders')->with('success', 'Payment processed successfully! Your order is being processed.');
     }
 
     public function orders()
@@ -175,30 +202,5 @@ class BuyerController extends Controller
             ->get();
 
         return view('buyer.bids', compact('bids'));
-    }
-
-    private function calculateDeliveryCost($buyer)
-    {
-        // Simplified delivery cost calculation
-        // In real application, this would calculate based on distance from farmer to buyer
-        return 200; // Fixed cost for demo
-    }
-
-    private function assignDriver(Order $order)
-    {
-        // Find nearest available driver (simplified)
-        $driver = User::drivers()->first();
-        
-        if ($driver) {
-            $order->update(['driver_id' => $driver->id]);
-            
-            // Notify driver
-            Notification::create([
-                'user_id' => $driver->id,
-                'title' => 'New Delivery Assignment',
-                'message' => "You have been assigned to deliver order #{$order->id}",
-                'type' => 'info'
-            ]);
-        }
     }
 }

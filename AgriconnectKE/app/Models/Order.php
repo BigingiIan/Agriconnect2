@@ -1,6 +1,5 @@
 <?php
 // app/Models/Order.php
-
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -11,9 +10,9 @@ class Order extends Model
     use HasFactory;
 
     protected $fillable = [
-        'product_id', 'buyer_id', 'farmer_id', 'driver_id', 'amount',
-        'quantity', 'status', 'mpesa_receipt', 'delivery_cost',
-        'delivery_address', 'delivery_lat', 'delivery_lng'
+        'product_id', 'buyer_id', 'farmer_id', 'driver_id', 'bid_id', 'amount',
+        'quantity', 'status', 'mpesa_receipt', 'delivery_cost', 'delivery_address',
+        'delivery_lat', 'delivery_lng'
     ];
 
     // Relationships
@@ -37,6 +36,11 @@ class Order extends Model
         return $this->belongsTo(User::class, 'driver_id');
     }
 
+    public function bid()
+    {
+        return $this->belongsTo(Bid::class);
+    }
+
     // Scopes
     public function scopePending($query)
     {
@@ -46,5 +50,27 @@ class Order extends Model
     public function scopePaid($query)
     {
         return $query->where('status', 'paid');
+    }
+
+    public function scopeShipped($query)
+    {
+        return $query->where('status', 'shipped');
+    }
+
+    public function scopeDelivered($query)
+    {
+        return $query->where('status', 'delivered');
+    }
+
+    // Check if order can be shipped
+    public function canBeShipped()
+    {
+        return $this->status === 'paid' && $this->driver_id !== null;
+    }
+
+    // Check if order can be delivered
+    public function canBeDelivered()
+    {
+        return $this->status === 'shipped';
     }
 }

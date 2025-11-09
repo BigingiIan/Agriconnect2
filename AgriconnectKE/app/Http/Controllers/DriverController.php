@@ -1,6 +1,5 @@
 <?php
 // app/Http/Controllers/DriverController.php
-
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
@@ -22,8 +21,12 @@ class DriverController extends Controller
         $pendingOrders = $assignedOrders->whereIn('status', ['paid', 'shipped']);
 
         $earnings = $completedOrders->sum('delivery_cost');
+        $activeDeliveries = $pendingOrders->count();
 
-        return view('driver.dashboard', compact('assignedOrders', 'completedOrders', 'pendingOrders', 'earnings'));
+        return view('driver.dashboard', compact(
+            'assignedOrders', 'completedOrders', 'pendingOrders', 
+            'earnings', 'activeDeliveries'
+        ));
     }
 
     public function deliveries()
@@ -55,6 +58,16 @@ class DriverController extends Controller
             'message' => "Your order #{$order->id} has been {$request->status}",
             'type' => 'info'
         ]);
+
+        // Notify farmer if delivered
+        if ($request->status === 'delivered') {
+            Notification::create([
+                'user_id' => $order->farmer_id,
+                'title' => 'Order Delivered',
+                'message' => "Order #{$order->id} has been successfully delivered to the buyer.",
+                'type' => 'success'
+            ]);
+        }
 
         return back()->with('success', 'Delivery status updated successfully!');
     }
@@ -127,5 +140,16 @@ class DriverController extends Controller
         ]);
 
         return back()->with('success', 'Delivery accepted successfully!');
+    }
+
+    public function toggleAvailability(Request $request)
+    {
+        $request->validate([
+            'is_available' => 'required|boolean'
+        ]);
+
+        Auth::user()->update(['is_available' => $request->is_available]);
+
+        return back()->with('success', 'Availability updated successfully!');
     }
 }

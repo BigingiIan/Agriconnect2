@@ -1,6 +1,5 @@
 <?php
 // app/Models/Bid.php
-
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -10,9 +9,7 @@ class Bid extends Model
 {
     use HasFactory;
 
-    protected $fillable = [
-        'product_id', 'buyer_id', 'amount', 'status'
-    ];
+    protected $fillable = ['product_id', 'buyer_id', 'amount', 'status'];
 
     // Relationships
     public function product()
@@ -25,6 +22,11 @@ class Bid extends Model
         return $this->belongsTo(User::class, 'buyer_id');
     }
 
+    public function order()
+    {
+        return $this->hasOne(Order::class);
+    }
+
     // Scopes
     public function scopePending($query)
     {
@@ -34,5 +36,16 @@ class Bid extends Model
     public function scopeAccepted($query)
     {
         return $query->where('status', 'accepted');
+    }
+
+    public function scopeRejected($query)
+    {
+        return $query->where('status', 'rejected');
+    }
+
+    // Check if bid can be accepted
+    public function canBeAccepted()
+    {
+        return $this->status === 'pending' && $this->product->is_available;
     }
 }

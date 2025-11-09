@@ -1,6 +1,5 @@
 <?php
 // app/Http/Controllers/AdminController.php
-
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
@@ -24,7 +23,8 @@ class AdminController extends Controller
             'total_products' => Product::count(),
             'total_orders' => Order::count(),
             'pending_orders' => Order::where('status', 'pending')->count(),
-            'total_sales' => Order::where('status', 'paid')->sum('amount')
+            'total_sales' => Order::where('status', 'paid')->sum('amount'),
+            'available_drivers' => User::availableDrivers()->count()
         ];
 
         $recentOrders = Order::with('buyer', 'product')->latest()->take(10)->get();
@@ -211,6 +211,10 @@ class AdminController extends Controller
             ->take(5)
             ->get();
 
-        return view('admin.system-stats', compact('monthlySales', 'weeklyOrders', 'popularProducts'));
+        $activeDrivers = User::availableDrivers()->count();
+
+        return view('admin.system-stats', compact(
+            'monthlySales', 'weeklyOrders', 'popularProducts', 'activeDrivers'
+        ));
     }
 }

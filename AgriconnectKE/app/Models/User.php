@@ -1,6 +1,5 @@
 <?php
 // app/Models/User.php
-
 namespace App\Models;
 
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -12,16 +11,12 @@ class User extends Authenticatable
 
     protected $fillable = [
         'name', 'email', 'password', 'role', 'phone', 'address', 
-        'latitude', 'longitude'
+        'latitude', 'longitude', 'is_available'
     ];
 
-    protected $hidden = [
-        'password', 'remember_token',
-    ];
+    protected $hidden = ['password', 'remember_token'];
 
-    protected $casts = [
-        'email_verified_at' => 'datetime',
-    ];
+    protected $casts = ['email_verified_at' => 'datetime'];
 
     // Relationships
     public function products()
@@ -75,6 +70,11 @@ class User extends Authenticatable
         return $query->where('role', 'driver');
     }
 
+    public function scopeAvailableDrivers($query)
+    {
+        return $query->where('role', 'driver')->where('is_available', true);
+    }
+
     public function scopeAdmins($query)
     {
         return $query->where('role', 'admin');
@@ -99,5 +99,27 @@ class User extends Authenticatable
     public function isAdmin()
     {
         return $this->role === 'admin';
+    }
+
+    // Calculate distance between two coordinates (Haversine formula)
+    public function calculateDistance($lat2, $lon2)
+    {
+        $lat1 = $this->latitude;
+        $lon1 = $this->longitude;
+
+        if (!$lat1 || !$lon1) return null;
+
+        $earthRadius = 6371; // kilometers
+
+        $dLat = deg2rad($lat2 - $lat1);
+        $dLon = deg2rad($lon2 - $lon1);
+
+        $a = sin($dLat/2) * sin($dLat/2) + 
+             cos(deg2rad($lat1)) * cos(deg2rad($lat2)) * 
+             sin($dLon/2) * sin($dLon/2);
+        
+        $c = 2 * atan2(sqrt($a), sqrt(1-$a));
+        
+        return $earthRadius * $c;
     }
 }
