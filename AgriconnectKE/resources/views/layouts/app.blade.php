@@ -4,8 +4,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>@yield('title', 'Farm Market')</title>
+    <title>@yield('title', 'AgriconnectKE - Connecting Farmers and Buyers')</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
     <style>
         .navbar-brand { font-weight: bold; }
         .sidebar { 
@@ -24,14 +25,26 @@
             color: white;
         }
         main {
+            padding: 0;
+        }
+        .container-fluid {
+            padding: 0;
+        }
+        @auth
+        .container-fluid {
+            padding: 0 15px;
+        }
+        main {
             padding: 20px 0;
         }
+        @endauth
     </style>
+    @yield('styles')
 </head>
 <body>
     <nav class="navbar navbar-expand-lg navbar-dark bg-success">
         <div class="container">
-            <a class="navbar-brand" href="/">🌾 Farm Market</a>
+            <a class="navbar-brand" href="/">🌾 AgriconnectKE</a>
             
             @auth
             <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
@@ -57,6 +70,21 @@
             </div>
             @endauth
         </div>
+        @auth
+    @if(Auth::user()->role === 'buyer')
+        @php
+            $cartCount = array_sum(array_column(session('cart', []), 'quantity'));
+        @endphp
+        <li class="nav-item">
+            <a class="nav-link" href="{{ route('buyer.cart') }}">
+                <i class="fas fa-shopping-cart"></i> Cart
+                @if($cartCount > 0)
+                    <span class="badge bg-danger">{{ $cartCount }}</span>
+                @endif
+            </a>
+        </li>
+    @endif
+@endauth
     </nav>
 
     <div class="container-fluid">

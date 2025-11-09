@@ -1,4 +1,3 @@
-<!-- resources/views/auth/register.blade.php -->
 @extends('layouts.app')
 
 @section('content')
@@ -11,7 +10,7 @@
                 </div>
 
                 <div class="card-body">
-                    <form method="POST" action="{{ route('register') }}">
+                    <form method="POST" action="{{ route('register') }}" id="registrationForm">
                         @csrf
 
                         <div class="row mb-3">
@@ -94,6 +93,17 @@
                                     <strong>{{ $message }}</strong>
                                 </span>
                             @enderror
+                            
+                            <!-- Hidden fields for coordinates -->
+                            <input type="hidden" id="latitude" name="latitude" value="{{ old('latitude', -1.2921) }}">
+                            <input type="hidden" id="longitude" name="longitude" value="{{ old('longitude', 36.8219) }}">
+                            
+                            <div class="mt-2">
+                                <button type="button" id="getLocation" class="btn btn-outline-success btn-sm">
+                                    <i class="fas fa-map-marker-alt"></i> Use My Current Location
+                                </button>
+                                <small class="text-muted ms-2" id="locationStatus">Click to detect your location for better delivery estimates</small>
+                            </div>
                         </div>
 
                         <div class="mb-3">
@@ -111,4 +121,56 @@
         </div>
     </div>
 </div>
+
+@push('scripts')
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const getLocationBtn = document.getElementById('getLocation');
+    const locationStatus = document.getElementById('locationStatus');
+    const latitudeInput = document.getElementById('latitude');
+    const longitudeInput = document.getElementById('longitude');
+    const addressInput = document.getElementById('address');
+
+    getLocationBtn.addEventListener('click', function() {
+        locationStatus.textContent = 'Detecting your location...';
+        getLocationBtn.disabled = true;
+
+        if (navigator.geolocation) {
+            navigator.geolocation.getCurrentPosition(
+                function(position) {
+                    const lat = position.coords.latitude;
+                    const lng = position.coords.longitude;
+                    
+                    latitudeInput.value = lat;
+                    longitudeInput.value = lng;
+                    
+                    // Reverse geocoding to get address
+                    fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`)
+                        .then(response => response.json())
+                        .then(data => {
+                            if (data.display_name) {
+                                addressInput.value = data.display_name;
+                            }
+                            locationStatus.textContent = 'Location detected successfully!';
+                            getLocationBtn.disabled = false;
+                        })
+                        .catch(error => {
+                            locationStatus.textContent = 'Location detected but address not found';
+                            getLocationBtn.disabled = false;
+                        });
+                },
+                function(error) {
+                    console.error('Geolocation error:', error);
+                    locationStatus.textContent = 'Unable to detect location. Using default coordinates.';
+                    getLocationBtn.disabled = false;
+                }
+            );
+        } else {
+            locationStatus.textContent = 'Geolocation is not supported by your browser.';
+            getLocationBtn.disabled = false;
+        }
+    });
+});
+</script>
+@endpush
 @endsection

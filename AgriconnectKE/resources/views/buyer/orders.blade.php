@@ -24,30 +24,40 @@
                         </tr>
                     </thead>
                     <tbody>
-                        @foreach($orders as $order)
-                        <tr>
-                            <td>#{{ $order->id }}</td>
-                            <td>{{ $order->product->name }}</td>
-                            <td>{{ $order->farmer->name }}</td>
-                            <td>{{ $order->quantity }}</td>
-                            <td>Ksh {{ number_format($order->amount, 2) }}</td>
-                            <td>
-                                <span class="badge bg-{{ 
-                                    $order->status == 'paid' ? 'success' : 
-                                    ($order->status == 'delivered' ? 'info' : 
-                                    ($order->status == 'shipped' ? 'primary' : 'warning')) 
-                                }}">
-                                    {{ ucfirst($order->status) }}
-                                </span>
-                            </td>
-                            <td>{{ $order->created_at->format('M d, Y H:i') }}</td>
-                            <td>
-                                @if($order->status == 'paid' || $order->status == 'shipped')
-                                <a href="{{ route('buyer.track-order', $order) }}" class="btn btn-sm btn-info">Track</a>
-                                @endif
-                            </td>
-                        </tr>
-                        @endforeach
+                        {{-- Inside the orders table --}}
+@foreach($orders as $order)
+<tr>
+    <td>#{{ $order->id }}</td>
+    <td>{{ $order->product->name }}</td>
+    <td>{{ $order->farmer->name }}</td>
+    <td>{{ $order->quantity }}</td>
+    <td>Ksh {{ number_format($order->amount, 2) }}</td>
+    <td>
+        <span class="badge bg-{{ 
+            $order->status == 'pending' ? 'warning' : 
+            ($order->status == 'paid' ? 'info' : 
+            ($order->status == 'shipped' ? 'primary' : 
+            ($order->status == 'delivered' ? 'success' : 'secondary'))) 
+        }}">
+            {{ ucfirst($order->status) }}
+        </span>
+        @if($order->bid_id)
+            <span class="badge bg-warning text-dark">Bid Order</span>
+        @endif
+    </td>
+    <td>{{ $order->created_at->format('M d, Y H:i') }}</td>
+    <td>
+        @if($order->status == 'pending' && $order->bid_id)
+            {{-- Show checkout button for pending bid orders --}}
+            <a href="{{ route('buyer.checkout.bid', $order) }}" class="btn btn-success btn-sm">
+                <i class="fas fa-credit-card"></i> Checkout
+            </a>
+        @elseif($order->status == 'paid' || $order->status == 'shipped')
+            <a href="{{ route('buyer.track-order', $order) }}" class="btn btn-info btn-sm">Track</a>
+        @endif
+    </td>
+</tr>
+@endforeach
                     </tbody>
                 </table>
             </div>

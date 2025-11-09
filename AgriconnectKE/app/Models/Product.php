@@ -1,5 +1,4 @@
 <?php
-// app/Models/Product.php
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -47,7 +46,7 @@ class Product extends Model
         if ($this->image) {
             return asset('storage/' . $this->image);
         }
-        return asset('images/default-product.png');
+        return asset('images/default-product.jpg');
     }
 
     public function scopeFilter($query, array $filters)

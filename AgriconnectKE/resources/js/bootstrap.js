@@ -1,4 +1,11 @@
-import axios from 'axios';
-window.axios = axios;
+// resources/js/bootstrap.js
+import 'bootstrap';
+import 'leaflet';
 
-window.axios.defaults.headers.common['X-Requested-With'] = 'XMLHttpRequest';
+// Initialize tooltips and popovers
+document.addEventListener('DOMContentLoaded', function () {
+    var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'))
+    var tooltipList = tooltipTriggerList.map(function (tooltipTriggerEl) {
+        return new bootstrap.Tooltip(tooltipTriggerEl)
+    })
+});

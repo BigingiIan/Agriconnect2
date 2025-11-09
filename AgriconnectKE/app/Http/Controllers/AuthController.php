@@ -1,11 +1,10 @@
 <?php
-// app/Http/Controllers/AuthController.php
 namespace App\Http\Controllers;
 
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
-use App\Models\User;
 
 class AuthController extends Controller
 {
@@ -23,26 +22,23 @@ class AuthController extends Controller
 
         if (Auth::attempt($credentials)) {
             $request->session()->regenerate();
-            
-            $user = Auth::user();
-            
-            // Redirect based on role
-            switch ($user->role) {
+
+            switch(Auth::user()->role) {
+                case 'admin':
+                    return redirect()->route('admin.dashboard');
                 case 'farmer':
                     return redirect()->route('farmer.dashboard');
                 case 'buyer':
                     return redirect()->route('buyer.dashboard');
                 case 'driver':
                     return redirect()->route('driver.dashboard');
-                case 'admin':
-                    return redirect()->route('admin.dashboard');
                 default:
                     return redirect()->route('home');
             }
         }
 
         return back()->withErrors([
-            'email' => 'The provided credentials do not match our records.',
+            'email' => 'Invalid credentials',
         ]);
     }
 
@@ -53,28 +49,31 @@ class AuthController extends Controller
 
     public function register(Request $request)
     {
-        $request->validate([
+        $validated = $request->validate([
             'name' => 'required|string|max:255',
-            'email' => 'required|email|unique:users',
-            'password' => 'required|min:8|confirmed',
+            'email' => 'required|string|email|max:255|unique:users',
+            'password' => 'required|string|min:8|confirmed',
             'role' => 'required|in:farmer,buyer,driver',
             'phone' => 'required|string',
-            'address' => 'required|string'
+            'address' => 'required|string',
+            'latitude' => 'nullable|numeric',
+            'longitude' => 'nullable|numeric'
         ]);
 
         $user = User::create([
-            'name' => $request->name,
-            'email' => $request->email,
-            'password' => Hash::make($request->password),
-            'role' => $request->role,
-            'phone' => $request->phone,
-            'address' => $request->address
+            'name' => $validated['name'],
+            'email' => $validated['email'],
+            'password' => Hash::make($validated['password']),
+            'role' => $validated['role'],
+            'phone' => $validated['phone'],
+            'address' => $validated['address'],
+            'latitude' => $validated['latitude'],
+            'longitude' => $validated['longitude']
         ]);
 
         Auth::login($user);
 
-        // Redirect based on role
-        switch ($user->role) {
+        switch($user->role) {
             case 'farmer':
                 return redirect()->route('farmer.dashboard');
             case 'buyer':
@@ -91,7 +90,6 @@ class AuthController extends Controller
         Auth::logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
-
-        return redirect('/');
+        return redirect()->route('home');
     }
 }

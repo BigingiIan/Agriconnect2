@@ -1,96 +1,124 @@
 <?php
-
-use App\Http\Controllers\AuthController;
-use App\Http\Controllers\FarmerController;
-use App\Http\Controllers\BuyerController;
+use App\Http\Controllers\AboutController;
 use App\Http\Controllers\AdminController;
+use App\Http\Controllers\AuthController;
+use App\Http\Controllers\BuyerController;
+use App\Http\Controllers\ContactController;
 use App\Http\Controllers\DriverController;
+use App\Http\Controllers\FarmerController;
+use App\Http\Controllers\HomeController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\ProductController;
 use Illuminate\Support\Facades\Route;
 
-// Home Route
-Route::get('/', function () {
-    return view('home');
-});
-
-// Public Product Routes
+// Public Routes
+Route::get('/', [HomeController::class, 'index'])->name('home');
 Route::get('/products', [ProductController::class, 'index'])->name('products.index');
-Route::get('/products/search', [ProductController::class, 'search'])->name('products.search');
-Route::get('/products/category/{category}', [ProductController::class, 'byCategory'])->name('products.by-category');
 Route::get('/products/{product}', [ProductController::class, 'show'])->name('products.show');
+Route::get('/search', [ProductController::class, 'search'])->name('products.search');
+Route::get('/products/category/{category}', [ProductController::class, 'byCategory'])->name('products.byCategory');
+Route::get('/about', [AboutController::class, 'index'])->name('about');
+
+// Contact Routes
+Route::get('/contact', [ContactController::class, 'index'])->name('contact');
+Route::post('/contact', [ContactController::class, 'submit'])->name('contact.submit');
 
 // Authentication Routes
-Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
-Route::post('/login', [AuthController::class, 'login']);
-Route::get('/register', [AuthController::class, 'showRegister'])->name('register');
-Route::post('/register', [AuthController::class, 'register']);
+Route::middleware('guest')->group(function () {
+    Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
+    Route::post('/login', [AuthController::class, 'login']);
+    Route::get('/register', [AuthController::class, 'showRegister'])->name('register');
+    Route::post('/register', [AuthController::class, 'register']);
+});
+
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
-// Notification Routes (for all authenticated users)
+// Protected Routes
 Route::middleware(['auth'])->group(function () {
-    Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');
-    Route::post('/notifications/{notification}/read', [NotificationController::class, 'markAsRead'])->name('notifications.read');
-    Route::post('/notifications/read-all', [NotificationController::class, 'markAllAsRead'])->name('notifications.read-all');
-    Route::delete('/notifications/{notification}', [NotificationController::class, 'destroy'])->name('notifications.destroy');
-    Route::post('/notifications/clear-all', [NotificationController::class, 'clearAll'])->name('notifications.clear-all');
-    Route::get('/api/notifications/unread-count', [NotificationController::class, 'getUnreadCount'])->name('notifications.unread-count');
-    Route::get('/api/notifications/recent', [NotificationController::class, 'getRecentNotifications'])->name('notifications.recent');
-});
-// Farmer Routes
-Route::middleware(['auth'])->prefix('farmer')->group(function () {
-    Route::get('/dashboard', [FarmerController::class, 'dashboard'])->name('farmer.dashboard');
-    Route::get('/products', [FarmerController::class, 'products'])->name('farmer.products');
-    Route::get('/products/create', [FarmerController::class, 'createProduct'])->name('farmer.products.create');
-    Route::post('/products', [FarmerController::class, 'storeProduct'])->name('farmer.products.store');
-    Route::get('/bids', [FarmerController::class, 'bids'])->name('farmer.bids');
-    Route::post('/bids/{bid}/status', [FarmerController::class, 'updateBidStatus'])->name('farmer.bids.status');
-    Route::get('/sales', [FarmerController::class, 'sales'])->name('farmer.sales');
-});
-// Buyer Routes
-Route::middleware(['auth'])->prefix('buyer')->group(function () {
-    Route::get('/dashboard', [BuyerController::class, 'dashboard'])->name('buyer.dashboard');
-    Route::get('/market', [BuyerController::class, 'market'])->name('buyer.market');
-    Route::get('/bids', [BuyerController::class, 'bids'])->name('buyer.bids');
-    Route::post('/products/{product}/bid', [BuyerController::class, 'placeBid'])->name('buyer.place-bid');
-    Route::post('/products/{product}/purchase', [BuyerController::class, 'purchaseProduct'])->name('buyer.purchase');
-    Route::get('/checkout/{order}', [BuyerController::class, 'checkout'])->name('buyer.checkout');
-    Route::post('/payment/{order}', [BuyerController::class, 'processPayment'])->name('buyer.payment');
-    Route::get('/orders', [BuyerController::class, 'orders'])->name('buyer.orders');
-    Route::get('/orders/{order}/track', [BuyerController::class, 'trackOrder'])->name('buyer.track-order');
-});
+    
+    // Notification Routes
+    Route::prefix('notifications')->name('notifications.')->group(function () {
+        Route::get('/', [NotificationController::class, 'index'])->name('index');
+        Route::post('/{notification}/read', [NotificationController::class, 'markAsRead'])->name('read');
+        Route::post('/read-all', [NotificationController::class, 'markAllAsRead'])->name('read-all');
+        Route::delete('/{notification}', [NotificationController::class, 'destroy'])->name('destroy');
+        Route::post('/clear-all', [NotificationController::class, 'clearAll'])->name('clear-all');
+    });
+
+    // Admin Routes
+    Route::middleware(['role:admin'])->prefix('admin')->name('admin.')->group(function () {
+        Route::get('/dashboard', [AdminController::class, 'dashboard'])->name('dashboard');
+        Route::get('/users', [AdminController::class, 'users'])->name('users');
+        Route::get('/products', [AdminController::class, 'products'])->name('products');
+        Route::get('/orders', [AdminController::class, 'orders'])->name('orders');
+        Route::get('/track-drivers', [AdminController::class, 'trackDrivers'])->name('track-drivers');
+        Route::get('/system-stats', [AdminController::class, 'systemStats'])->name('system-stats');
+    });
+
+    // Farmer Routes
+    Route::middleware(['role:farmer'])->prefix('farmer')->name('farmer.')->group(function () {
+        Route::get('/dashboard', [FarmerController::class, 'dashboard'])->name('dashboard');
+        
+        // Product management
+        Route::get('/products', [FarmerController::class, 'products'])->name('products');
+        Route::get('/products/create', [FarmerController::class, 'createProduct'])->name('products.create');
+        Route::post('/products', [FarmerController::class, 'storeProduct'])->name('products.store');
+        Route::get('/products/{product}/edit', [FarmerController::class, 'editProduct'])->name('products.edit');
+        Route::put('/products/{product}', [FarmerController::class, 'updateProduct'])->name('products.update');
+        Route::delete('/products/{product}', [FarmerController::class, 'destroyProduct'])->name('products.destroy');
+        
+        // Bid management
+        Route::get('/bids', [FarmerController::class, 'bids'])->name('bids');
+        Route::post('/bids/{bid}/accept', [FarmerController::class, 'acceptBid'])->name('bids.accept');
+        Route::post('/bids/{bid}/reject', [FarmerController::class, 'rejectBid'])->name('bids.reject');
+        // Bid checkout route
+Route::get('/checkout/bid/{order}', [BuyerController::class, 'checkoutBidOrder'])->name('checkout.bid');
+
+        // Sales management
+        Route::get('/sales', [FarmerController::class, 'sales'])->name('sales');
+        Route::get('/sales/{order}', [FarmerController::class, 'showSale'])->name('sales.show');
+    });
+
+    // Buyer Routes  
+    Route::middleware(['role:buyer'])->prefix('buyer')->name('buyer.')->group(function () {
+        Route::get('/dashboard', [BuyerController::class, 'dashboard'])->name('dashboard');
+        Route::get('/market', [BuyerController::class, 'market'])->name('market');
+        Route::get('/orders', [BuyerController::class, 'orders'])->name('orders');
+        Route::get('/bids', [BuyerController::class, 'bids'])->name('bids');
+
+        // Quick view route
+Route::get('/products/{product}/quick-view', [BuyerController::class, 'quickView'])->name('products.quick-view');
+        
+        // Purchase and bidding
+        Route::post('/products/{product}/bid', [BuyerController::class, 'placeBid'])->name('place-bid');
+        Route::post('/products/{product}/purchase', [BuyerController::class, 'purchase'])->name('purchase');
+        Route::get('/checkout/{order}', [BuyerController::class, 'checkout'])->name('checkout');
+        Route::post('/payment/{order}', [BuyerController::class, 'processPayment'])->name('payment');
+        Route::get('/track-order/{order}', [BuyerController::class, 'trackOrder'])->name('track-order');
+
+// Cart routes
+    Route::get('/cart', [BuyerController::class, 'cart'])->name('cart');
+    Route::post('/cart/add/{product}', [BuyerController::class, 'addToCart'])->name('cart.add');
+    Route::post('/cart/update/{product}', [BuyerController::class, 'updateCart'])->name('cart.update');
+    Route::post('/cart/remove/{product}', [BuyerController::class, 'removeFromCart'])->name('cart.remove');
+    Route::post('/cart/clear', [BuyerController::class, 'clearCart'])->name('cart.clear');
+    
+    // Checkout routes for cart
+    Route::get('/checkout', [BuyerController::class, 'checkout'])->name('checkout');
+    Route::post('/checkout/process', [BuyerController::class, 'processCartCheckout'])->name('checkout.process');
+    
+    // Keep the existing single product checkout (for backward compatibility)
+    Route::get('/checkout/{order}', [BuyerController::class, 'checkout'])->name('checkout.order');
+    Route::post('/payment/{order}', [BuyerController::class, 'processPayment'])->name('payment');
+    });
 
 // Driver Routes
-Route::middleware(['auth'])->prefix('driver')->group(function () {
-    Route::get('/dashboard', [DriverController::class, 'dashboard'])->name('driver.dashboard');
-    Route::get('/deliveries', [DriverController::class, 'deliveries'])->name('driver.deliveries');
-    Route::get('/earnings', [DriverController::class, 'earnings'])->name('driver.earnings');
-    Route::post('/deliveries/{order}/status', [DriverController::class, 'updateDeliveryStatus'])->name('driver.update-status');
-    Route::post('/location/update', [DriverController::class, 'updateLocation'])->name('driver.update-location');
-    Route::get('/location/current', [DriverController::class, 'getCurrentLocation'])->name('driver.current-location');
-    Route::post('/deliveries/{order}/accept', [DriverController::class, 'acceptDelivery'])->name('driver.accept-delivery');
+Route::middleware(['role:driver'])->prefix('driver')->name('driver.')->group(function () {
+    Route::get('/dashboard', [DriverController::class, 'dashboard'])->name('dashboard');
+    Route::get('/deliveries', [DriverController::class, 'deliveries'])->name('deliveries');
+    Route::get('/deliveries/{order}', [DriverController::class, 'showDelivery'])->name('deliveries.show');
+    Route::post('/deliveries/{order}/update-status', [DriverController::class, 'updateDeliveryStatus'])->name('deliveries.update-status');
+    Route::post('/location/update', [DriverController::class, 'updateLocation'])->name('location.update');
+    Route::post('/toggle-availability', [DriverController::class, 'toggleAvailability'])->name('toggle-availability');
 });
-
-// Admin Routes
-Route::middleware(['auth'])->prefix('admin')->group(function () {
-    Route::get('/dashboard', [AdminController::class, 'dashboard'])->name('admin.dashboard');
-    Route::get('/users', [AdminController::class, 'users'])->name('admin.users');
-    Route::get('/users/create', [AdminController::class, 'createUser'])->name('admin.users.create');
-    Route::post('/users', [AdminController::class, 'storeUser'])->name('admin.users.store');
-    Route::get('/users/{user}/edit', [AdminController::class, 'editUser'])->name('admin.users.edit');
-    Route::put('/users/{user}', [AdminController::class, 'updateUser'])->name('admin.users.update');
-    Route::delete('/users/{user}', [AdminController::class, 'deleteUser'])->name('admin.users.delete');
-    
-    Route::get('/products', [AdminController::class, 'products'])->name('admin.products');
-    Route::get('/products/{product}/edit', [AdminController::class, 'editProduct'])->name('admin.products.edit');
-    Route::put('/products/{product}', [AdminController::class, 'updateProduct'])->name('admin.products.update');
-    Route::delete('/products/{product}', [AdminController::class, 'deleteProduct'])->name('admin.products.delete');
-    
-    Route::get('/orders', [AdminController::class, 'orders'])->name('admin.orders');
-    Route::post('/orders/{order}/status', [AdminController::class, 'updateOrderStatus'])->name('admin.orders.update-status');
-    
-    Route::get('/track-drivers', [AdminController::class, 'trackDrivers'])->name('admin.track-drivers');
-    Route::post('/drivers/{driver}/location', [AdminController::class, 'updateDriverLocation'])->name('admin.update-driver-location');
-    
-    Route::get('/stats', [AdminController::class, 'systemStats'])->name('admin.stats');
 });

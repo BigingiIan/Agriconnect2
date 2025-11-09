@@ -1,66 +1,104 @@
 <?php
-// app/Http/Controllers/DriverController.php
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
 use App\Models\Order;
 use App\Models\DriverLocation;
 use App\Models\Notification;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
 class DriverController extends Controller
 {
     public function dashboard()
     {
-        $driver = Auth::user();
-        $assignedOrders = Order::where('driver_id', $driver->id)
-            ->with('product', 'buyer', 'farmer')
+        $driverId = Auth::id();
+        
+        $assignedDeliveries = Order::where('driver_id', $driverId)
+            ->whereIn('status', ['paid', 'shipped'])
+            ->count();
+            
+        $completedDeliveries = Order::where('driver_id', $driverId)
+            ->where('status', 'delivered')
+            ->count();
+            
+        $inProgressDeliveries = Order::where('driver_id', $driverId)
+            ->where('status', 'shipped')
+            ->count();
+            
+        $totalEarnings = Order::where('driver_id', $driverId)
+            ->where('status', 'delivered')
+            ->sum('delivery_cost');
+
+        $currentDeliveries = Order::where('driver_id', $driverId)
+            ->whereIn('status', ['paid', 'shipped'])
+            ->with(['product', 'buyer', 'farmer'])
+            ->latest()
             ->get();
 
-        $completedOrders = $assignedOrders->where('status', 'delivered');
-        $pendingOrders = $assignedOrders->whereIn('status', ['paid', 'shipped']);
+        $recentDeliveries = Order::where('driver_id', $driverId)
+            ->with('product')
+            ->latest()
+            ->take(5)
+            ->get();
 
-        $earnings = $completedOrders->sum('delivery_cost');
-        $activeDeliveries = $pendingOrders->count();
+        $driverLocation = DriverLocation::where('driver_id', $driverId)->first();
 
         return view('driver.dashboard', compact(
-            'assignedOrders', 'completedOrders', 'pendingOrders', 
-            'earnings', 'activeDeliveries'
+            'assignedDeliveries',
+            'completedDeliveries',
+            'inProgressDeliveries',
+            'totalEarnings',
+            'currentDeliveries',
+            'recentDeliveries',
+            'driverLocation'
         ));
     }
 
     public function deliveries()
     {
-        $orders = Order::where('driver_id', Auth::id())
-            ->with('product', 'buyer', 'farmer')
+        $deliveries = Order::where('driver_id', Auth::id())
+            ->with(['product', 'buyer', 'farmer'])
             ->latest()
-            ->get();
+            ->paginate(10);
 
-        return view('driver.deliveries', compact('orders'));
+        return view('driver.deliveries', compact('deliveries'));
+    }
+
+    public function showDelivery(Order $order)
+    {
+        if ($order->driver_id !== Auth::id()) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        $order->load(['product', 'buyer', 'farmer']);
+        return view('driver.delivery-show', compact('order'));
     }
 
     public function updateDeliveryStatus(Request $request, Order $order)
     {
         if ($order->driver_id !== Auth::id()) {
-            abort(403);
+            abort(403, 'Unauthorized action.');
         }
 
-        $request->validate([
+        $validated = $request->validate([
             'status' => 'required|in:shipped,delivered'
         ]);
 
-        $order->update(['status' => $request->status]);
+        $oldStatus = $order->status;
+        $order->update(['status' => $validated['status']]);
 
         // Notify buyer
+        $statusMessage = $validated['status'] === 'shipped' ? 'has been shipped and is on the way' : 'has been delivered';
+        
         Notification::create([
             'user_id' => $order->buyer_id,
-            'title' => 'Delivery Status Updated',
-            'message' => "Your order #{$order->id} has been {$request->status}",
+            'title' => 'Order ' . ucfirst($validated['status']),
+            'message' => "Your order #{$order->id} {$statusMessage}. Driver: " . Auth::user()->name,
             'type' => 'info'
         ]);
 
         // Notify farmer if delivered
-        if ($request->status === 'delivered') {
+        if ($validated['status'] === 'delivered') {
             Notification::create([
                 'user_id' => $order->farmer_id,
                 'title' => 'Order Delivered',
@@ -69,87 +107,41 @@ class DriverController extends Controller
             ]);
         }
 
-        return back()->with('success', 'Delivery status updated successfully!');
+        return redirect()->back()->with('success', "Order status updated to {$validated['status']} successfully.");
     }
 
     public function updateLocation(Request $request)
     {
-        $request->validate([
+        $validated = $request->validate([
             'latitude' => 'required|numeric',
             'longitude' => 'required|numeric'
         ]);
 
+        $driverId = Auth::id();
+
         DriverLocation::updateOrCreate(
-            ['driver_id' => Auth::id()],
+            ['driver_id' => $driverId],
             [
-                'latitude' => $request->latitude,
-                'longitude' => $request->longitude,
+                'latitude' => $validated['latitude'],
+                'longitude' => $validated['longitude'],
                 'location_updated_at' => now()
             ]
         );
 
-        return response()->json(['success' => true, 'message' => 'Location updated successfully']);
-    }
-
-    public function getCurrentLocation()
-    {
-        $location = DriverLocation::where('driver_id', Auth::id())->first();
-        
         return response()->json([
-            'latitude' => $location->latitude ?? 0,
-            'longitude' => $location->longitude ?? 0
+            'success' => true,
+            'message' => 'Location updated successfully'
         ]);
     }
 
-    public function earnings()
+    public function toggleAvailability()
     {
-        $completedOrders = Order::where('driver_id', Auth::id())
-            ->where('status', 'delivered')
-            ->with('product', 'buyer')
-            ->latest()
-            ->get();
-
-        $totalEarnings = $completedOrders->sum('delivery_cost');
-        $monthlyEarnings = $completedOrders->where('updated_at', '>=', now()->subMonth())->sum('delivery_cost');
-
-        return view('driver.earnings', compact('completedOrders', 'totalEarnings', 'monthlyEarnings'));
-    }
-
-    public function acceptDelivery(Order $order)
-    {
-        if ($order->driver_id !== null) {
-            return back()->with('error', 'This order is already assigned to another driver.');
-        }
-
-        $order->update(['driver_id' => Auth::id()]);
-
-        // Notify buyer
-        Notification::create([
-            'user_id' => $order->buyer_id,
-            'title' => 'Driver Assigned',
-            'message' => "A driver has been assigned to your order #{$order->id}",
-            'type' => 'info'
+        $driver = Auth::user();
+        $driver->update([
+            'is_available' => !$driver->is_available
         ]);
 
-        // Notify farmer
-        Notification::create([
-            'user_id' => $order->farmer_id,
-            'title' => 'Driver Assigned',
-            'message' => "A driver has been assigned to order #{$order->id}",
-            'type' => 'info'
-        ]);
-
-        return back()->with('success', 'Delivery accepted successfully!');
-    }
-
-    public function toggleAvailability(Request $request)
-    {
-        $request->validate([
-            'is_available' => 'required|boolean'
-        ]);
-
-        Auth::user()->update(['is_available' => $request->is_available]);
-
-        return back()->with('success', 'Availability updated successfully!');
+        $status = $driver->is_available ? 'online' : 'offline';
+        return redirect()->back()->with('success', "You are now {$status}.");
     }
 }
