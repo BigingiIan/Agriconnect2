@@ -349,6 +349,7 @@ public function quickView(Product $product)
     ]);
 }
     // Add this method to handle checkout for bid orders
+// Add this method to your BuyerController
 public function checkoutBidOrder(Order $order)
 {
     if ($order->buyer_id !== Auth::id()) {
@@ -360,10 +361,28 @@ public function checkoutBidOrder(Order $order)
             ->with('error', 'This order has already been processed.');
     }
 
-    $order->load(['product', 'farmer']);
+    // Check if this is a bid order
+    if (!$order->bid_id) {
+        return redirect()->route('buyer.checkout', $order)
+            ->with('error', 'This is not a bid order.');
+    }
+
+    $order->load(['product', 'farmer', 'bid']);
+    
+    // Calculate delivery cost if not already set
+    if (!$order->delivery_cost) {
+        $deliveryService = new DeliveryService();
+        $buyer = Auth::user();
+        $deliveryCost = $deliveryService->calculateDeliveryCost($buyer, $order->farmer);
+        $order->update(['delivery_cost' => $deliveryCost]);
+        
+        // Recalculate total amount with delivery cost
+        $totalAmount = $order->bid->amount + $deliveryCost;
+        $order->update(['amount' => $totalAmount]);
+    }
+
     return view('buyer.checkout-bid', compact('order'));
 }
-
     public function processCartCheckout(Request $request)
 {
     $cart = session()->get('cart', []);

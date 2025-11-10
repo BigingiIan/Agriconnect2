@@ -103,6 +103,10 @@ Route::get('/products/{product}/quick-view', [BuyerController::class, 'quickView
     Route::post('/cart/remove/{product}', [BuyerController::class, 'removeFromCart'])->name('cart.remove');
     Route::post('/cart/clear', [BuyerController::class, 'clearCart'])->name('cart.clear');
     
+        // Add this bid checkout route
+    Route::get('/checkout/bid/{order}', [BuyerController::class, 'checkoutBidOrder'])->name('checkout.bid');
+    
+
     // Checkout routes for cart
     Route::get('/checkout', [BuyerController::class, 'checkout'])->name('checkout');
     Route::post('/checkout/process', [BuyerController::class, 'processCartCheckout'])->name('checkout.process');

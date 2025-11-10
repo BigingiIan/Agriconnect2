@@ -57,8 +57,7 @@
         @endif
     </td>
 </tr>
-@endforeach
-                    </tbody>
+@endforeach                    </tbody>
                 </table>
             </div>
         @else
