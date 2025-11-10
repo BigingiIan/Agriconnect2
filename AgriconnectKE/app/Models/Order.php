@@ -12,7 +12,15 @@ class Order extends Model
     protected $fillable = [
         'product_id', 'buyer_id', 'farmer_id', 'driver_id', 'bid_id', 'amount',
         'quantity', 'status', 'mpesa_receipt', 'delivery_cost', 'delivery_address',
-        'delivery_lat', 'delivery_lng'
+        'delivery_lat', 'delivery_lng', 'paid_at', 'shipped_at', 'delivered_at'
+    ];
+
+    protected $casts = [
+        'paid_at' => 'datetime',
+        'shipped_at' => 'datetime', 
+        'delivered_at' => 'datetime',
+        'amount' => 'decimal:2',
+        'delivery_cost' => 'decimal:2'
     ];
 
     // Relationships
@@ -62,6 +70,16 @@ class Order extends Model
         return $query->where('status', 'delivered');
     }
 
+    public function scopeBidOrders($query)
+    {
+        return $query->whereNotNull('bid_id');
+    }
+
+    public function scopeRegularOrders($query)
+    {
+        return $query->whereNull('bid_id');
+    }
+
     // Check if order can be shipped
     public function canBeShipped()
     {
@@ -72,5 +90,45 @@ class Order extends Model
     public function canBeDelivered()
     {
         return $this->status === 'shipped';
+    }
+
+    // Check if this is a bid order
+    public function isBidOrder()
+    {
+        return !is_null($this->bid_id);
+    }
+
+    // Get the original bid amount (without delivery)
+    public function getBidAmountAttribute()
+    {
+        if ($this->isBidOrder() && $this->bid) {
+            return $this->bid->amount;
+        }
+        return $this->amount - $this->delivery_cost;
+    }
+
+    // Update order status with timestamps
+    public function markAsPaid()
+    {
+        $this->update([
+            'status' => 'paid',
+            'paid_at' => now()
+        ]);
+    }
+
+    public function markAsShipped()
+    {
+        $this->update([
+            'status' => 'shipped', 
+            'shipped_at' => now()
+        ]);
+    }
+
+    public function markAsDelivered()
+    {
+        $this->update([
+            'status' => 'delivered',
+            'delivered_at' => now()
+        ]);
     }
 }

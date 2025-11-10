@@ -263,49 +263,57 @@ public function checkout()
     return view('buyer.checkout', compact('cartItems', 'subtotal', 'deliveryCost', 'total'));
 }
 
-    public function processPayment(Request $request, Order $order)
-    {
-        if ($order->buyer_id !== Auth::id()) {
-            abort(403, 'Unauthorized action.');
-        }
-
-        $validated = $request->validate([
-            'phone' => 'required|string'
-        ]);
-
-        // Simulate M-Pesa payment
-        $mpesaReceipt = 'MPE' . time() . rand(1000, 9999);
-
-        // Update order status
-        $order->update([
-            'status' => 'paid',
-            'mpesa_receipt' => $mpesaReceipt
-        ]);
-
-        // Assign driver
-        $deliveryService = new DeliveryService();
-        $deliveryService->assignDriver($order);
-
-        // Notify buyer
-        Notification::create([
-            'user_id' => Auth::id(),
-            'title' => 'Payment Successful',
-            'message' => "Your payment of Ksh " . number_format($order->amount, 2) . " for order #{$order->id} was successful. Receipt: {$mpesaReceipt}",
-            'type' => 'success'
-        ]);
-
-        // Notify farmer
-        Notification::create([
-            'user_id' => $order->farmer_id,
-            'title' => 'Order Paid',
-            'message' => "Order #{$order->id} has been paid. Amount: Ksh " . number_format($order->amount, 2),
-            'type' => 'success'
-        ]);
-
-        return redirect()->route('buyer.orders')
-            ->with('success', 'Payment processed successfully! Your order is being processed.');
+    // In BuyerController - update the processPayment method
+public function processPayment(Request $request, Order $order)
+{
+    if ($order->buyer_id !== Auth::id()) {
+        abort(403, 'Unauthorized action.');
     }
 
+    // Check if order is still pending
+    if ($order->status !== 'pending') {
+        return redirect()->route('buyer.orders')
+            ->with('error', 'This order has already been processed.');
+    }
+
+    $validated = $request->validate([
+        'phone' => 'required|string',
+        'terms' => 'required|accepted'
+    ]);
+
+    // Simulate M-Pesa payment
+    $mpesaReceipt = 'MPE' . time() . rand(1000, 9999);
+
+    // Update order status
+    $order->update([
+        'status' => 'paid',
+        'mpesa_receipt' => $mpesaReceipt,
+        'paid_at' => now()
+    ]);
+
+    // Assign driver
+    $deliveryService = new DeliveryService();
+    $deliveryService->assignDriver($order);
+
+    // Notify buyer
+    Notification::create([
+        'user_id' => Auth::id(),
+        'title' => 'Payment Successful',
+        'message' => "Your payment of Ksh " . number_format($order->amount, 2) . " for order #{$order->id} was successful. Receipt: {$mpesaReceipt}",
+        'type' => 'success'
+    ]);
+
+    // Notify farmer
+    Notification::create([
+        'user_id' => $order->farmer_id,
+        'title' => 'Order Paid',
+        'message' => "Order #{$order->id} has been paid. Amount: Ksh " . number_format($order->amount, 2),
+        'type' => 'success'
+    ]);
+
+    return redirect()->route('buyer.orders')
+        ->with('success', 'Payment processed successfully! Your order is being processed.');
+}
     // Add this method to BuyerController
 public function quickView(Product $product)
 {
@@ -350,6 +358,8 @@ public function quickView(Product $product)
 }
     // Add this method to handle checkout for bid orders
 // Add this method to your BuyerController
+// Add this method to your BuyerController
+// In BuyerController - make sure this method exists and is correct
 public function checkoutBidOrder(Order $order)
 {
     if ($order->buyer_id !== Auth::id()) {
@@ -369,21 +379,25 @@ public function checkoutBidOrder(Order $order)
 
     $order->load(['product', 'farmer', 'bid']);
     
-    // Calculate delivery cost if not already set
-    if (!$order->delivery_cost) {
+    // Calculate delivery cost if not already set (fallback)
+    if (!$order->delivery_cost || $order->delivery_cost == 0) {
         $deliveryService = new DeliveryService();
         $buyer = Auth::user();
         $deliveryCost = $deliveryService->calculateDeliveryCost($buyer, $order->farmer);
-        $order->update(['delivery_cost' => $deliveryCost]);
         
         // Recalculate total amount with delivery cost
         $totalAmount = $order->bid->amount + $deliveryCost;
-        $order->update(['amount' => $totalAmount]);
+        $order->update([
+            'delivery_cost' => $deliveryCost,
+            'amount' => $totalAmount
+        ]);
+        
+        // Reload the order to get updated values
+        $order->refresh();
     }
 
     return view('buyer.checkout-bid', compact('order'));
-}
-    public function processCartCheckout(Request $request)
+}    public function processCartCheckout(Request $request)
 {
     $cart = session()->get('cart', []);
     

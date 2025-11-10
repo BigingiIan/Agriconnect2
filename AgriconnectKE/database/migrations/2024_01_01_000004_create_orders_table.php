@@ -23,7 +23,21 @@ class CreateOrdersTable extends Migration
             $table->text('delivery_address');
             $table->decimal('delivery_lat', 10, 8);
             $table->decimal('delivery_lng', 11, 8);
+            
+            // ADD THESE TIMESTAMP FIELDS FOR ORDER LIFECYCLE TRACKING
+            $table->timestamp('paid_at')->nullable();
+            $table->timestamp('shipped_at')->nullable();
+            $table->timestamp('delivered_at')->nullable();
+            $table->timestamp('cancelled_at')->nullable();
+            
             $table->timestamps();
+            
+            // ADD INDEXES FOR BETTER PERFORMANCE
+            $table->index(['buyer_id', 'status']);
+            $table->index(['farmer_id', 'status']);
+            $table->index(['driver_id', 'status']);
+            $table->index('bid_id');
+            $table->index('created_at');
         });
     }
 

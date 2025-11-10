@@ -15,6 +15,14 @@ class CreateBidsTable extends Migration
             $table->decimal('amount', 10, 2);
             $table->enum('status', ['pending', 'accepted', 'rejected'])->default('pending');
             $table->timestamps();
+            
+            // ADD INDEXES FOR BETTER PERFORMANCE
+            $table->index(['product_id', 'status']);
+            $table->index(['buyer_id', 'status']);
+            $table->index('created_at');
+            
+            // ADD UNIQUE INDEX TO PREVENT DUPLICATE PENDING BIDS
+            $table->unique(['product_id', 'buyer_id', 'status']);
         });
     }
 

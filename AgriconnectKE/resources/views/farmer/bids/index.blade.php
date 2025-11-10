@@ -30,45 +30,50 @@
                         </tr>
                     </thead>
                     <tbody>
-                        @foreach($bids as $bid)
-                        <tr>
-                            <td>
-                                <strong>{{ $bid->product->name }}</strong>
-                            </td>
-                            <td>{{ $bid->buyer->name }}</td>
-                            <td>{{ $bid->buyer->phone }}</td>
-                            <td>Ksh {{ number_format($bid->amount, 2) }}</td>
-                            <td>Ksh {{ number_format($bid->product->price, 2) }}</td>
-                            <td>
-                                <span class="badge bg-{{ $bid->status == 'pending' ? 'warning' : ($bid->status == 'accepted' ? 'success' : 'danger') }}">
-                                    {{ ucfirst($bid->status) }}
-                                </span>
-                            </td>
-                            <td>{{ $bid->created_at->format('M d, Y H:i') }}</td>
-                            <td>
-                                @if($bid->status == 'pending')
-                                <div class="btn-group btn-group-sm">
-                                    <form action="{{ route('farmer.bids.accept', $bid) }}" method="POST" class="d-inline">
-                                        @csrf
-                                        <button type="submit" class="btn btn-success" 
-                                                onclick="return confirm('Accept this bid of Ksh {{ number_format($bid->amount, 2) }}?')">
-                                            Accept
-                                        </button>
-                                    </form>
-                                    <form action="{{ route('farmer.bids.reject', $bid) }}" method="POST" class="d-inline">
-                                        @csrf
-                                        <button type="submit" class="btn btn-danger" 
-                                                onclick="return confirm('Reject this bid?')">
-                                            Reject
-                                        </button>
-                                    </form>
-                                </div>
-                                @else
-                                <span class="text-muted">Action taken</span>
-                                @endif
-                            </td>
-                        </tr>
-                        @endforeach
+                        <!-- resources/views/farmer/bids/index.blade.php -->
+@foreach($bids as $bid)
+<tr>
+    <td>{{ $bid->product->name }}</td>
+    <td>{{ $bid->buyer->name }}</td>
+    <td>Ksh {{ number_format($bid->amount, 2) }}</td>
+    <td>
+        <span class="badge bg-{{ $bid->status == 'pending' ? 'warning' : ($bid->status == 'accepted' ? 'success' : 'danger') }}">
+            {{ ucfirst($bid->status) }}
+        </span>
+        @if($bid->status == 'accepted' && $bid->order)
+            <span class="badge bg-info">Pending Payment</span>
+        @endif
+    </td>
+    <td>{{ $bid->created_at->format('M d, Y H:i') }}</td>
+    <td>
+        @if($bid->status == 'pending')
+            <form action="{{ route('farmer.bids.accept', $bid) }}" method="POST" class="d-inline">
+                @csrf
+                <button type="submit" class="btn btn-success btn-sm" 
+                        onclick="return confirm('Accept this bid?')">
+                    <i class="fas fa-check"></i> Accept
+                </button>
+            </form>
+            <form action="{{ route('farmer.bids.reject', $bid) }}" method="POST" class="d-inline">
+                @csrf
+                <button type="submit" class="btn btn-danger btn-sm"
+                        onclick="return confirm('Reject this bid?')">
+                    <i class="fas fa-times"></i> Reject
+                </button>
+            </form>
+        @elseif($bid->status == 'accepted')
+            <span class="text-success">
+                <i class="fas fa-check-circle"></i> Accepted
+                @if($bid->order)
+                    <br><small>Order #{{ $bid->order->id }}</small>
+                @endif
+            </span>
+        @else
+            <span class="text-danger"><i class="fas fa-times-circle"></i> Rejected</span>
+        @endif
+    </td>
+</tr>
+@endforeach
                     </tbody>
                 </table>
             </div>

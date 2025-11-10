@@ -13,6 +13,12 @@ class Product extends Model
         'category', 'is_available', 'accepts_bids'
     ];
 
+    protected $casts = [
+        'price' => 'decimal:2',
+        'is_available' => 'boolean',
+        'accepts_bids' => 'boolean'
+    ];
+
     // Relationships
     public function farmer()
     {
@@ -27,6 +33,16 @@ class Product extends Model
     public function orders()
     {
         return $this->hasMany(Order::class);
+    }
+
+    public function pendingBids()
+    {
+        return $this->bids()->where('status', 'pending');
+    }
+
+    public function acceptedBids()
+    {
+        return $this->bids()->where('status', 'accepted');
     }
 
     // Scopes
@@ -65,5 +81,42 @@ class Product extends Model
     public function canBePurchased($quantity = 1)
     {
         return $this->is_available && $this->quantity >= $quantity;
+    }
+
+    // Check if product accepts bids
+    public function acceptsBids()
+    {
+        return $this->accepts_bids && $this->is_available;
+    }
+
+    // Get the highest bid
+    public function getHighestBid()
+    {
+        return $this->bids()->orderBy('amount', 'desc')->first();
+    }
+
+    // Get pending bids count
+    public function getPendingBidsCountAttribute()
+    {
+        return $this->bids()->where('status', 'pending')->count();
+    }
+
+    // Update availability based on quantity
+    public function updateAvailability()
+    {
+        $this->update([
+            'is_available' => $this->quantity > 0
+        ]);
+    }
+
+    // Reserve quantity for a bid (when accepted)
+    public function reserveForBid($quantity = 1)
+    {
+        if ($this->quantity >= $quantity) {
+            $this->decrement('quantity', $quantity);
+            $this->updateAvailability();
+            return true;
+        }
+        return false;
     }
 }

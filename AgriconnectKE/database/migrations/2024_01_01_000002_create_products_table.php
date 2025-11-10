@@ -20,6 +20,12 @@ class CreateProductsTable extends Migration
             $table->boolean('is_available')->default(true);
             $table->boolean('accepts_bids')->default(true);
             $table->timestamps();
+            
+            // ADD INDEXES FOR BETTER PERFORMANCE
+            $table->index(['farmer_id', 'is_available']);
+            $table->index(['category', 'is_available']);
+            $table->index(['is_available', 'accepts_bids']);
+            $table->index('created_at');
         });
     }
 

@@ -85,6 +85,8 @@ Route::get('/checkout/bid/{order}', [BuyerController::class, 'checkoutBidOrder']
         Route::get('/market', [BuyerController::class, 'market'])->name('market');
         Route::get('/orders', [BuyerController::class, 'orders'])->name('orders');
         Route::get('/bids', [BuyerController::class, 'bids'])->name('bids');
+        // In the buyer routes group
+Route::get('/checkout/bid/{order}', [BuyerController::class, 'checkoutBidOrder'])->name('checkout.bid');
 
         // Quick view route
 Route::get('/products/{product}/quick-view', [BuyerController::class, 'quickView'])->name('products.quick-view');
@@ -93,7 +95,9 @@ Route::get('/products/{product}/quick-view', [BuyerController::class, 'quickView
         Route::post('/products/{product}/bid', [BuyerController::class, 'placeBid'])->name('place-bid');
         Route::post('/products/{product}/purchase', [BuyerController::class, 'purchase'])->name('purchase');
         Route::get('/checkout/{order}', [BuyerController::class, 'checkout'])->name('checkout');
-        Route::post('/payment/{order}', [BuyerController::class, 'processPayment'])->name('payment');
+        // Add this bid checkout route
+Route::get('/checkout/bid/{order}', [BuyerController::class, 'checkoutBidOrder'])->name('checkout.bid');
+Route::post('/payment/{order}', [BuyerController::class, 'processPayment'])->name('payment');
         Route::get('/track-order/{order}', [BuyerController::class, 'trackOrder'])->name('track-order');
 
 // Cart routes

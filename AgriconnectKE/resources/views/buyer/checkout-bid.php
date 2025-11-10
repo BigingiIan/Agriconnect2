@@ -10,6 +10,24 @@
     </a>
 </div>
 
+@if(session('error'))
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        {{ session('error') }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+@endif
+
+@if($errors->any())
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        <ul class="mb-0">
+            @foreach($errors->all() as $error)
+                <li>{{ $error }}</li>
+            @endforeach
+        </ul>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+@endif
+
 <div class="row">
     <!-- Order Summary -->
     <div class="col-md-8">
@@ -32,6 +50,11 @@
                                      alt="{{ $order->product->name }}" 
                                      class="img-thumbnail me-3" 
                                      style="width: 80px; height: 80px; object-fit: cover;">
+                            @else
+                                <div class="bg-light rounded d-flex align-items-center justify-content-center me-3" 
+                                     style="width: 80px; height: 80px;">
+                                    <i class="fas fa-image text-muted"></i>
+                                </div>
                             @endif
                             <div>
                                 <strong>{{ $order->product->name }}</strong><br>
@@ -40,7 +63,7 @@
                         </div>
                         
                         <p><strong>Your Accepted Bid:</strong><br>
-                            <span class="h5 text-success">Ksh {{ number_format($order->amount, 2) }}</span>
+                            <span class="h5 text-success">Ksh {{ number_format($order->bid->amount, 2) }}</span>
                         </p>
                         
                         <p><strong>Original Price:</strong><br>
@@ -104,7 +127,7 @@
                     
                     <div class="mb-3">
                         <div class="form-check">
-                            <input class="form-check-input" type="checkbox" id="terms" required>
+                            <input class="form-check-input" type="checkbox" id="terms" name="terms" required>
                             <label class="form-check-label" for="terms">
                                 I agree to the terms and conditions
                             </label>

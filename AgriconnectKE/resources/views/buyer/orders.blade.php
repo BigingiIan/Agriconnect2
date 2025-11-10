@@ -24,11 +24,26 @@
                         </tr>
                     </thead>
                     <tbody>
-                        {{-- Inside the orders table --}}
+                       <!-- resources/views/buyer/orders.blade.php -->
+<!-- In resources/views/buyer/orders.blade.php -->
+<!-- In resources/views/buyer/orders.blade.php -->
 @foreach($orders as $order)
 <tr>
     <td>#{{ $order->id }}</td>
-    <td>{{ $order->product->name }}</td>
+    <td>
+        <div class="d-flex align-items-center">
+            @if($order->product->image)
+                <img src="{{ asset('storage/' . $order->product->image) }}" 
+                     alt="{{ $order->product->name }}" 
+                     class="img-thumbnail me-2" 
+                     style="width: 50px; height: 50px; object-fit: cover;">
+            @endif
+            <div>
+                <strong>{{ $order->product->name }}</strong><br>
+                <small class="text-muted">by {{ $order->farmer->name }}</small>
+            </div>
+        </div>
+    </td>
     <td>{{ $order->farmer->name }}</td>
     <td>{{ $order->quantity }}</td>
     <td>Ksh {{ number_format($order->amount, 2) }}</td>
@@ -53,11 +68,17 @@
                 <i class="fas fa-credit-card"></i> Checkout
             </a>
         @elseif($order->status == 'paid' || $order->status == 'shipped')
-            <a href="{{ route('buyer.track-order', $order) }}" class="btn btn-info btn-sm">Track</a>
+            <a href="{{ route('buyer.track-order', $order) }}" class="btn btn-info btn-sm">
+                <i class="fas fa-truck"></i> Track
+            </a>
+        @elseif($order->status == 'pending' && !$order->bid_id)
+            <a href="{{ route('buyer.checkout', $order) }}" class="btn btn-success btn-sm">
+                <i class="fas fa-credit-card"></i> Checkout
+            </a>
         @endif
     </td>
 </tr>
-@endforeach                    </tbody>
+@endforeach</tbody>
                 </table>
             </div>
         @else

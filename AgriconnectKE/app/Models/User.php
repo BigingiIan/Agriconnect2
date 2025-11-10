@@ -3,7 +3,6 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
-
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
@@ -18,7 +17,12 @@ class User extends Authenticatable
 
     protected $hidden = ['password', 'remember_token'];
 
-    protected $casts = ['email_verified_at' => 'datetime'];
+    protected $casts = [
+        'email_verified_at' => 'datetime',
+        'is_available' => 'boolean',
+        'latitude' => 'decimal:8',
+        'longitude' => 'decimal:8'
+    ];
 
     // Relationships
     public function products()
@@ -54,6 +58,22 @@ class User extends Authenticatable
     public function notifications()
     {
         return $this->hasMany(Notification::class);
+    }
+
+    // Bid-related relationships
+    public function pendingBids()
+    {
+        return $this->bids()->where('status', 'pending');
+    }
+
+    public function acceptedBids()
+    {
+        return $this->bids()->where('status', 'accepted');
+    }
+
+    public function bidOrders()
+    {
+        return $this->orders()->whereNotNull('bid_id');
     }
 
     // Scopes
@@ -103,6 +123,32 @@ class User extends Authenticatable
         return $this->role === 'admin';
     }
 
+    // Bid management methods
+    public function hasPendingBids()
+    {
+        return $this->bids()->where('status', 'pending')->exists();
+    }
+
+    public function getPendingBidsCount()
+    {
+        return $this->bids()->where('status', 'pending')->count();
+    }
+
+    public function getAcceptedBids()
+    {
+        return $this->bids()->where('status', 'accepted')->with('order')->get();
+    }
+
+    // Order management methods
+    public function getPendingBidOrders()
+    {
+        return $this->orders()
+            ->whereNotNull('bid_id')
+            ->where('status', 'pending')
+            ->with(['product', 'bid'])
+            ->get();
+    }
+
     // Calculate distance between two coordinates (Haversine formula)
     public function calculateDistance($lat2, $lon2)
     {
@@ -123,5 +169,13 @@ class User extends Authenticatable
         $c = 2 * atan2(sqrt($a), sqrt(1-$a));
         
         return $earthRadius * $c;
+    }
+
+    // Check if user can place bid on product
+    public function canPlaceBid(Product $product)
+    {
+        return $this->isBuyer() && 
+               $product->acceptsBids() && 
+               !$this->bids()->where('product_id', $product->id)->where('status', 'pending')->exists();
     }
 }
