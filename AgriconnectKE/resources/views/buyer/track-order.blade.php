@@ -11,6 +11,22 @@
     </a>
 </div>
 
+@if(session('success'))
+    <div class="alert alert-success alert-dismissible fade show" role="alert">
+        <i class="fas fa-check-circle me-2"></i>
+        {{ session('success') }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+@endif
+
+@if(session('error'))
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        <i class="fas fa-exclamation-circle me-2"></i>
+        {{ session('error') }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+@endif
+
 <div class="row">
     <div class="col-md-8">
         <!-- Order Status Timeline -->
@@ -53,6 +69,23 @@
                 <div class="row">
                     <div class="col-md-6">
                         <h6>Product Information</h6>
+                        <div class="d-flex align-items-center mb-3">
+                            @if($order->product->image)
+                                <img src="{{ asset('storage/' . $order->product->image) }}" 
+                                     alt="{{ $order->product->name }}" 
+                                     class="img-thumbnail me-3" 
+                                     style="width: 80px; height: 80px; object-fit: cover;">
+                            @else
+                                <div class="bg-light rounded d-flex align-items-center justify-content-center me-3" 
+                                     style="width: 80px; height: 80px;">
+                                    <i class="fas fa-image text-muted"></i>
+                                </div>
+                            @endif
+                            <div>
+                                <strong>{{ $order->product->name }}</strong><br>
+                                <small class="text-muted">by {{ $order->product->farmer->name }}</small>
+                            </div>
+                        </div>
                         <p><strong>Product:</strong> {{ $order->product->name }}</p>
                         <p><strong>Farmer:</strong> {{ $order->farmer->name }}</p>
                         <p><strong>Quantity:</strong> {{ $order->quantity }}</p>
@@ -75,6 +108,9 @@
                         <p><strong>Delivery Address:</strong> {{ $order->delivery_address }}</p>
                         @if($order->mpesa_receipt)
                             <p><strong>MPesa Receipt:</strong> {{ $order->mpesa_receipt }}</p>
+                        @endif
+                        @if($order->paid_at)
+                            <p><strong>Paid On:</strong> {{ $order->paid_at->format('M d, Y H:i') }}</p>
                         @endif
                     </div>
                 </div>
@@ -121,8 +157,24 @@
                     <!-- Map Container -->
                     <div id="map" style="height: 400px; width: 100%; border-radius: 8px;"></div>
                     
-                    <!-- Refresh Button -->
+                    <!-- Distance and ETA Information -->
                     @if($order->status == 'shipped')
+                    <div class="row mt-3">
+                        <div class="col-md-6">
+                            <div class="alert alert-light border">
+                                <h6><i class="fas fa-road"></i> Distance</h6>
+                                <p class="mb-0" id="distance">Calculating...</p>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="alert alert-light border">
+                                <h6><i class="fas fa-clock"></i> Estimated Arrival</h6>
+                                <p class="mb-0" id="eta">Calculating...</p>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Refresh Button -->
                     <div class="mt-3 text-center">
                         <button id="refreshLocation" class="btn btn-outline-primary btn-sm">
                             <i class="fas fa-sync-alt"></i> Refresh Location
@@ -158,12 +210,39 @@
                             <i class="fas fa-phone"></i> Call Driver
                         </a>
                     @endif
-                    @if($order->mpesa_receipt)
-                        <button class="btn btn-outline-info" onclick="downloadReceipt()">
+                    @if($order->mpesa_receipt && ($order->status == 'paid' || $order->status == 'shipped' || $order->status == 'delivered'))
+                        <a href="{{ route('buyer.receipt.download', $order) }}" class="btn btn-outline-info">
                             <i class="fas fa-receipt"></i> Download Receipt
-                        </button>
+                        </a>
                     @endif
                 </div>
+            </div>
+        </div>
+
+        <!-- Order Summary -->
+        <div class="card mt-4">
+            <div class="card-header">
+                <h6 class="mb-0">Order Summary</h6>
+            </div>
+            <div class="card-body">
+                <div class="d-flex justify-content-between mb-2">
+                    <span>Product Total:</span>
+                    <span>Ksh {{ number_format($order->product->price * $order->quantity, 2) }}</span>
+                </div>
+                <div class="d-flex justify-content-between mb-2">
+                    <span>Delivery Cost:</span>
+                    <span>Ksh {{ number_format($order->delivery_cost, 2) }}</span>
+                </div>
+                <hr>
+                <div class="d-flex justify-content-between fw-bold text-success">
+                    <span>Total Paid:</span>
+                    <span>Ksh {{ number_format($order->amount, 2) }}</span>
+                </div>
+                @if($order->mpesa_receipt)
+                <div class="mt-2">
+                    <small class="text-muted">Receipt: {{ $order->mpesa_receipt }}</small>
+                </div>
+                @endif
             </div>
         </div>
 
@@ -279,7 +358,7 @@
             .bindPopup(`
                 <div>
                     <strong>Driver Location</strong><br>
-                    ${$order->driver->name}<br>
+                    {{ $order->driver->name }}<br>
                     <small>Last updated: {{ $driverLocation->location_updated_at->diffForHumans() }}</small>
                 </div>
             `);
@@ -314,16 +393,28 @@
             dashArray: '10, 10'
         }).addTo(map);
         
+        // Calculate initial distance and ETA
+        updateDistanceAndETA();
+        
         // Fit map to show both markers
         const group = new L.featureGroup([driverMarker, deliveryMarker]);
         map.fitBounds(group.getBounds().pad(0.1));
     }
 
+    function updateDistanceAndETA() {
+        const distance = driverMarker.getLatLng().distanceTo(deliveryMarker.getLatLng()) / 1000; // Convert to km
+        document.getElementById('distance').textContent = `${distance.toFixed(1)} km remaining`;
+
+        // Estimate ETA (assuming average speed of 40 km/h)
+        const etaMinutes = (distance / 40) * 60;
+        document.getElementById('eta').textContent = `${Math.round(etaMinutes)} minutes`;
+    }
+
     function refreshDriverLocation() {
-        fetch('{{ route("driver.location.current") }}')
+        fetch('/driver/location/current?driver_id={{ $order->driver_id }}')
             .then(response => response.json())
             .then(data => {
-                if (data.latitude && data.longitude) {
+                if (data.success && data.latitude && data.longitude) {
                     const newLatLng = [data.latitude, data.longitude];
                     driverMarker.setLatLng(newLatLng);
                     
@@ -333,36 +424,47 @@
                         [{{ $order->delivery_lat }}, {{ $order->delivery_lng }}]
                     ]);
                     
+                    // Update distance and ETA
+                    updateDistanceAndETA();
+
                     // Show notification
                     showNotification('Location updated successfully!', 'success');
+                } else {
+                    console.warn('Driver location not available:', data.error);
+                    showNotification('Driver location not available', 'warning');
                 }
             })
             .catch(error => {
                 console.error('Error fetching driver location:', error);
-                showNotification('Failed to update location', 'error');
+                showNotification('Failed to update driver location', 'error');
             });
     }
 
     function showNotification(message, type) {
-        const alertClass = type === 'success' ? 'alert-success' : 'alert-danger';
+        const alertClass = type === 'success' ? 'alert-success' : 
+                          type === 'warning' ? 'alert-warning' : 'alert-danger';
+        const icon = type === 'success' ? 'fa-check-circle' : 
+                    type === 'warning' ? 'fa-exclamation-triangle' : 'fa-exclamation-circle';
+        
         const notification = document.createElement('div');
-        notification.className = `alert ${alertClass} alert-dismissible fade show`;
+        notification.className = `alert ${alertClass} alert-dismissible fade show position-fixed`;
+        notification.style.top = '20px';
+        notification.style.right = '20px';
+        notification.style.zIndex = '9999';
+        notification.style.minWidth = '300px';
         notification.innerHTML = `
+            <i class="fas ${icon} me-2"></i>
             ${message}
             <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
         `;
         
-        const cardBody = document.querySelector('.card-body');
-        cardBody.insertBefore(notification, cardBody.firstChild);
+        document.body.appendChild(notification);
         
         setTimeout(() => {
-            notification.remove();
+            if (notification.parentNode) {
+                notification.remove();
+            }
         }, 5000);
-    }
-
-    function downloadReceipt() {
-        // In a real application, this would generate and download a PDF receipt
-        alert('Receipt download feature would be implemented here.\n\nOrder: #{{ $order->id }}\nAmount: Ksh {{ number_format($order->amount, 2) }}\nMPesa Receipt: {{ $order->mpesa_receipt }}');
     }
 
     document.addEventListener('DOMContentLoaded', function() {

@@ -12,17 +12,17 @@ class Order extends Model
     protected $fillable = [
         'product_id', 'buyer_id', 'farmer_id', 'driver_id', 'bid_id', 'amount',
         'quantity', 'status', 'mpesa_receipt', 'delivery_cost', 'delivery_address',
-        'delivery_lat', 'delivery_lng', 'paid_at', 'shipped_at', 'delivered_at'
+        'delivery_lat', 'delivery_lng', 'paid_at', 'shipped_at', 'delivered_at', 'cancelled_at'
     ];
 
     protected $casts = [
         'paid_at' => 'datetime',
-        'shipped_at' => 'datetime', 
+        'shipped_at' => 'datetime',
         'delivered_at' => 'datetime',
+        'cancelled_at' => 'datetime',
         'amount' => 'decimal:2',
         'delivery_cost' => 'decimal:2'
     ];
-
     // Relationships
     public function product()
     {

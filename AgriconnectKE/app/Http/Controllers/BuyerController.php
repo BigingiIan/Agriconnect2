@@ -188,42 +188,69 @@ private function getCartCount()
             ->with('success', 'Bid placed successfully!');
     }
 
-    public function purchase(Request $request, Product $product)
-    {
-        $validated = $request->validate([
-            'quantity' => 'required|integer|min:1|max:' . $product->quantity
-        ]);
+public function purchase(Request $request, Product $product)
+{
+    $validated = $request->validate([
+        'quantity' => 'required|integer|min:1|max:' . $product->quantity
+    ]);
 
-        $deliveryService = new DeliveryService();
-        $buyer = Auth::user();
-        $farmer = $product->farmer;
+    $deliveryService = new DeliveryService();
+    $buyer = Auth::user();
+    $farmer = $product->farmer;
 
-        $deliveryCost = $deliveryService->calculateDeliveryCost($buyer, $farmer);
-        $subtotal = $product->price * $validated['quantity'];
-        $totalAmount = $subtotal + $deliveryCost;
+    $deliveryCost = $deliveryService->calculateDeliveryCost($buyer, $farmer);
+    $subtotal = $product->price * $validated['quantity'];
+    $totalAmount = $subtotal + $deliveryCost;
 
-        // Create order
-        $order = Order::create([
-            'product_id' => $product->id,
-            'buyer_id' => $buyer->id,
-            'farmer_id' => $farmer->id,
-            'amount' => $totalAmount,
-            'quantity' => $validated['quantity'],
-            'status' => 'pending',
-            'delivery_cost' => $deliveryCost,
-            'delivery_address' => $buyer->address,
-            'delivery_lat' => $buyer->latitude,
-            'delivery_lng' => $buyer->longitude,
-        ]);
+    // Create order
+    $order = Order::create([
+        'product_id' => $product->id,
+        'buyer_id' => $buyer->id,
+        'farmer_id' => $farmer->id,
+        'amount' => $totalAmount,
+        'quantity' => $validated['quantity'],
+        'status' => 'pending',
+        'delivery_cost' => $deliveryCost,
+        'delivery_address' => $buyer->address,
+        'delivery_lat' => $buyer->latitude ?? -1.2921,
+        'delivery_lng' => $buyer->longitude ?? 36.8219,
+    ]);
 
-        // Update product quantity
-        $product->decrement('quantity', $validated['quantity']);
+    // Update product quantity
+    $product->decrement('quantity', $validated['quantity']);
 
-        return redirect()->route('buyer.checkout', $order)
-            ->with('success', 'Order created successfully! Proceed to checkout.');
+    if ($product->quantity <= 0) {
+        $product->update(['is_available' => false]);
     }
 
-public function checkout()
+    // FIXED: Use the correct route name
+    return redirect()->route('buyer.checkout', $order)
+        ->with('success', 'Order created successfully! Proceed to checkout.');
+}
+
+public function checkout(Order $order)
+{
+    // Debug: Check if order exists and user is authenticated
+    if (!$order) {
+        abort(404, 'Order not found.');
+    }
+
+    if ($order->buyer_id !== Auth::id()) {
+        abort(403, 'Unauthorized action. This order does not belong to you.');
+    }
+
+    if ($order->status !== 'pending') {
+        return redirect()->route('buyer.orders')
+            ->with('error', 'This order has already been processed.');
+    }
+
+    // Load relationships
+    $order->load(['product', 'farmer']);
+
+    return view('buyer.checkout-single', compact('order'));
+}
+
+public function checkoutCart()
 {
     $cart = session()->get('cart', []);
     
@@ -260,10 +287,10 @@ public function checkout()
     
     $total = $subtotal + $deliveryCost;
 
-    return view('buyer.checkout', compact('cartItems', 'subtotal', 'deliveryCost', 'total'));
+    return view('buyer.checkout-cart', compact('cartItems', 'subtotal', 'deliveryCost', 'total'));
 }
 
-    // In BuyerController - update the processPayment method
+
 public function processPayment(Request $request, Order $order)
 {
     if ($order->buyer_id !== Auth::id()) {
@@ -284,7 +311,7 @@ public function processPayment(Request $request, Order $order)
     // Simulate M-Pesa payment
     $mpesaReceipt = 'MPE' . time() . rand(1000, 9999);
 
-    // Update order status
+    // COMPLETE FIX: Update with all timestamp columns
     $order->update([
         'status' => 'paid',
         'mpesa_receipt' => $mpesaReceipt,
@@ -313,8 +340,76 @@ public function processPayment(Request $request, Order $order)
 
     return redirect()->route('buyer.orders')
         ->with('success', 'Payment processed successfully! Your order is being processed.');
+}  // Add this method to BuyerController
+
+public function downloadReceipt(Order $order)
+{
+    if ($order->buyer_id !== Auth::id()) {
+        abort(403, 'Unauthorized action.');
+    }
+
+    if ($order->status !== 'paid' && $order->status !== 'delivered') {
+        return redirect()->route('buyer.track-order', $order)
+            ->with('error', 'Receipt is only available for paid or delivered orders.');
+    }
+
+    // Generate receipt content (you can create a PDF later)
+    $receiptContent = $this->generateReceiptContent($order);
+
+    // For now, we'll create a simple text receipt
+    // You can upgrade to PDF using libraries like DomPDF or TCPDF later
+    $filename = "receipt-order-{$order->id}.txt";
+
+    return response()->streamDownload(function () use ($receiptContent) {
+        echo $receiptContent;
+    }, $filename, [
+        'Content-Type' => 'text/plain',
+    ]);
 }
-    // Add this method to BuyerController
+
+private function generateReceiptContent(Order $order)
+{
+    $content = "=================================\n";
+    $content .= "        AGRICONNECT KE\n";
+    $content .= "          OFFICIAL RECEIPT\n";
+    $content .= "=================================\n\n";
+    
+    $content .= "Receipt No: {$order->mpesa_receipt}\n";
+    $content .= "Order ID: #{$order->id}\n";
+    $content .= "Date: {$order->paid_at->format('F d, Y H:i')}\n\n";
+    
+    $content .= "---------------------------------\n";
+    $content .= "PRODUCT DETAILS\n";
+    $content .= "---------------------------------\n";
+    $content .= "Product: {$order->product->name}\n";
+    $content .= "Farmer: {$order->farmer->name}\n";
+    $content .= "Quantity: {$order->quantity}\n";
+    $content .= "Unit Price: Ksh " . number_format($order->product->price, 2) . "\n\n";
+    
+    $content .= "---------------------------------\n";
+    $content .= "PAYMENT SUMMARY\n";
+    $content .= "---------------------------------\n";
+    $content .= "Product Subtotal: Ksh " . number_format($order->product->price * $order->quantity, 2) . "\n";
+    $content .= "Delivery Cost: Ksh " . number_format($order->delivery_cost, 2) . "\n";
+    $content .= "Total Amount: Ksh " . number_format($order->amount, 2) . "\n\n";
+    
+    $content .= "---------------------------------\n";
+    $content .= "DELIVERY INFORMATION\n";
+    $content .= "---------------------------------\n";
+    $content .= "Delivery Address: {$order->delivery_address}\n";
+    $content .= "Order Status: " . ucfirst($order->status) . "\n";
+    
+    if ($order->driver) {
+        $content .= "Driver: {$order->driver->name}\n";
+        $content .= "Driver Phone: {$order->driver->phone}\n";
+    }
+    
+    $content .= "\n---------------------------------\n";
+    $content .= "THANK YOU FOR YOUR ORDER!\n";
+    $content .= "=================================\n";
+    
+    return $content;
+}
 public function quickView(Product $product)
 {
     $product->load('farmer');
@@ -379,7 +474,7 @@ public function checkoutBidOrder(Order $order)
 
     $order->load(['product', 'farmer', 'bid']);
     
-    // Calculate delivery cost if not already set (fallback)
+    // Calculate delivery cost if not already set
     if (!$order->delivery_cost || $order->delivery_cost == 0) {
         $deliveryService = new DeliveryService();
         $buyer = Auth::user();
@@ -397,7 +492,8 @@ public function checkoutBidOrder(Order $order)
     }
 
     return view('buyer.checkout-bid', compact('order'));
-}    public function processCartCheckout(Request $request)
+}
+    public function processCartCheckout(Request $request)
 {
     $cart = session()->get('cart', []);
     

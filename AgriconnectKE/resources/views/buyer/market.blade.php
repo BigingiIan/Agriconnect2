@@ -1,405 +1,430 @@
-<!-- resources/views/buyer/market.blade.php -->
 @extends('layouts.app')
 
-@section('title', 'Marketplace')
+@section('title', 'Marketplace - AgriconnectKE')
 
 @section('content')
-<div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
-    <h1 class="h2">Marketplace</h1>
-    <div class="btn-group">
-        <button type="button" class="btn btn-outline-success dropdown-toggle" data-bs-toggle="dropdown">
-            <i class="fas fa-filter"></i> Filter
-        </button>
-        <ul class="dropdown-menu">
-            <li><a class="dropdown-item" href="?category=vegetables">Vegetables</a></li>
-            <li><a class="dropdown-item" href="?category=fruits">Fruits</a></li>
-            <li><a class="dropdown-item" href="?category=grains">Grains</a></li>
-            <li><a class="dropdown-item" href="?category=dairy">Dairy</a></li>
-            <li><hr class="dropdown-divider"></li>
-            <li><a class="dropdown-item" href="{{ route('buyer.market') }}">Show All</a></li>
-        </ul>
+<div class="container-fluid py-4">
+    <!-- Header Section -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <h1 class="h3 mb-1">Marketplace</h1>
+                    <p class="text-muted mb-0">Discover fresh produce from local farmers</p>
+                </div>
+                <div class="btn-group">
+                    <button type="button" class="btn btn-outline-success dropdown-toggle" data-bs-toggle="dropdown">
+                        <i class="fas fa-filter me-2"></i>Filter
+                    </button>
+                    <ul class="dropdown-menu">
+                        <li><a class="dropdown-item" href="?category=vegetables">Vegetables</a></li>
+                        <li><a class="dropdown-item" href="?category=fruits">Fruits</a></li>
+                        <li><a class="dropdown-item" href="?category=grains">Grains</a></li>
+                        <li><a class="dropdown-item" href="?category=dairy">Dairy</a></li>
+                        <li><hr class="dropdown-divider"></li>
+                        <li><a class="dropdown-item" href="{{ route('buyer.market') }}">Show All</a></li>
+                    </ul>
+                </div>
+            </div>
+        </div>
     </div>
-</div>
 
-<!-- Search and Filter Section -->
-<div class="row mb-4">
-    <div class="col-12">
-        <div class="card">
-            <div class="card-body">
-                <div class="row g-3">
-                    <div class="col-md-8">
-                        <input type="text" class="form-control" placeholder="Search products..." id="searchInput">
-                    </div>
-                    <div class="col-md-4">
-                        <select class="form-control" id="categoryFilter">
-                            <option value="">All Categories</option>
-                            <option value="vegetables">Vegetables</option>
-                            <option value="fruits">Fruits</option>
-                            <option value="grains">Grains & Cereals</option>
-                            <option value="dairy">Dairy Products</option>
-                            <option value="poultry">Poultry</option>
-                            <option value="livestock">Livestock</option>
-                            <option value="herbs">Herbs & Spices</option>
-                            <option value="other">Other</option>
-                        </select>
+    <!-- Search and Filter Section -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card border-0 shadow-sm">
+                <div class="card-body">
+                    <div class="row g-3 align-items-end">
+                        <div class="col-md-8">
+                            <label class="form-label fw-semibold">Search Products</label>
+                            <div class="input-group">
+                                <span class="input-group-text bg-light border-end-0">
+                                    <i class="fas fa-search text-muted"></i>
+                                </span>
+                                <input type="text" class="form-control border-start-0" placeholder="Search for products..." id="searchInput">
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Category</label>
+                            <select class="form-select" id="categoryFilter">
+                                <option value="">All Categories</option>
+                                <option value="vegetables">Vegetables</option>
+                                <option value="fruits">Fruits</option>
+                                <option value="grains">Grains & Cereals</option>
+                                <option value="dairy">Dairy Products</option>
+                                <option value="poultry">Poultry</option>
+                                <option value="livestock">Livestock</option>
+                                <option value="herbs">Herbs & Spices</option>
+                                <option value="other">Other</option>
+                            </select>
+                        </div>
                     </div>
                 </div>
             </div>
         </div>
     </div>
-</div>
 
-<div class="row" id="productsContainer">
-    @forelse($products as $product)
-    <div class="col-md-6 col-lg-4 mb-4 product-item" 
-         data-product-id="{{ $product->id }}"     
-    data-name="{{ strtolower($product->name) }}" 
-         data-category="{{ $product->category }}"
-         data-price="{{ $product->price }}">
-        <div class="card h-100 market-product-card">
-            <!-- Product Image with Quick Actions -->
-            <div class="product-image-section">
-                @if($product->image)
-                    <img src="{{ asset('storage/' . $product->image) }}" 
-                         class="card-img-top product-image" 
-                         alt="{{ $product->name }}"
-                         onclick="openProductModal({{ $product->id }})">
-                @else
-                    <div class="card-img-top product-image-placeholder d-flex align-items-center justify-content-center">
-                        <i class="fas fa-image fa-3x text-muted"></i>
-                    </div>
-                @endif
-                
-                <!-- Quick Action Overlay -->
-                <div class="product-actions-overlay">
-                    <button class="btn btn-light btn-sm rounded-circle me-2" 
-                            onclick="openProductModal({{ $product->id }})"
-                            data-bs-toggle="tooltip" title="Quick View">
-                        <i class="fas fa-eye"></i>
-                    </button>
-                    @if($product->is_available)
-                        <button class="btn btn-success btn-sm rounded-circle"
-                                data-bs-toggle="tooltip" title="Add to Cart"
-                                onclick="addToCart({{ $product->id }})">
-                            <i class="fas fa-cart-plus"></i>
-                        </button>
-                    @endif
-                </div>
-
-                <!-- Status Badges -->
-                <div class="product-badges">
-                    @if(!$product->is_available)
-                        <span class="badge bg-danger">Out of Stock</span>
-                    @elseif($product->quantity < 10)
-                        <span class="badge bg-warning">Low Stock</span>
-                    @endif
-                    
-                    @if($product->accepts_bids)
-                        <span class="badge bg-warning text-dark">
-                            <i class="fas fa-gavel"></i> Bids Welcome
-                        </span>
-                    @endif
-                </div>
-            </div>
-
-            <div class="card-body">
-                <h6 class="card-title">{{ $product->name }}</h6>
-                <p class="card-text text-muted small mb-2">
-                    {{ Str::limit($product->description, 80) }}
-                </p>
-                
-                <div class="product-meta mb-2">
-                    <small class="text-muted">
-                        <i class="fas fa-user"></i> {{ $product->farmer->name }}
-                    </small>
-                    <small class="text-muted ms-2">
-                        <i class="fas fa-tag"></i> {{ ucfirst($product->category) }}
-                    </small>
-                </div>
-
-                <div class="product-pricing">
-                    <div class="price-section">
-                        <span class="h5 text-success mb-0">Ksh {{ number_format($product->price, 2) }}</span>
-                        <small class="text-muted d-block">per unit</small>
-                    </div>
-                    
-                    <div class="stock-section">
-                        <small class="{{ $product->quantity > 10 ? 'text-success' : 'text-warning' }}">
-                            <i class="fas fa-box"></i> {{ $product->quantity }} available
-                        </small>
-                    </div>
-                </div>
-            </div>
-
-            <div class="card-footer bg-transparent">
-                <div class="action-buttons">
-                    @if($product->accepts_bids)
-                    <button class="btn btn-warning btn-sm me-2" 
-                            data-bs-toggle="modal" 
-                            data-bs-target="#bidModal{{ $product->id }}">
-                        <i class="fas fa-gavel"></i> Bid
-                    </button>
-                    @endif
-                    
-                    @if($product->is_available && $product->quantity > 0)
-                    <button class="btn btn-success btn-sm" 
-                            data-bs-toggle="modal" 
-                            data-bs-target="#purchaseModal{{ $product->id }}">
-                        <i class="fas fa-shopping-cart"></i> Buy
-                    </button>
+    <!-- Products Grid -->
+    <div class="row" id="productsContainer">
+        @forelse($products as $product)
+        <div class="col-xl-3 col-lg-4 col-md-6 mb-4 product-item" 
+             data-product-id="{{ $product->id }}" 
+             data-name="{{ strtolower($product->name) }}" 
+             data-category="{{ $product->category }}"
+             data-price="{{ $product->price }}">
+            
+            <div class="card product-card h-100 border-0 shadow-sm hover-shadow">
+                <!-- Product Image -->
+                <div class="product-image-container position-relative">
+                    @if($product->image)
+                        <img src="{{ asset('storage/' . $product->image) }}" 
+                             class="card-img-top product-image" 
+                             alt="{{ $product->name }}"
+                             style="height: 200px; object-fit: cover;">
                     @else
-                    <button class="btn btn-secondary btn-sm" disabled>
-                        <i class="fas fa-times"></i> Out of Stock
-                    </button>
+                        <div class="card-img-top product-image-placeholder d-flex align-items-center justify-content-center bg-light"
+                             style="height: 200px;">
+                            <div class="text-center">
+                                <i class="fas fa-image fa-3x text-muted mb-2"></i>
+                                <p class="small text-muted mb-0">No Image</p>
+                            </div>
+                        </div>
+                    @endif
+                    
+                    <!-- Status Badges -->
+                    <div class="position-absolute top-0 start-0 m-2">
+                        @if(!$product->is_available)
+                            <span class="badge bg-danger">Out of Stock</span>
+                        @elseif($product->quantity < 10)
+                            <span class="badge bg-warning">Low Stock</span>
+                        @endif
+                    </div>
+                    
+                    @if($product->accepts_bids)
+                    <div class="position-absolute top-0 end-0 m-2">
+                        <span class="badge bg-warning text-dark">
+                            <i class="fas fa-gavel me-1"></i>Bids
+                        </span>
+                    </div>
                     @endif
                 </div>
-            </div>
-        </div>
 
-        <!-- Bid Modal -->
-        <div class="modal fade" id="bidModal{{ $product->id }}" tabindex="-1">
-            <div class="modal-dialog">
-                <div class="modal-content">
-                    <form action="{{ route('buyer.place-bid', $product) }}" method="POST">
-                        @csrf
-                        <div class="modal-header">
-                            <h5 class="modal-title">Place Bid - {{ $product->name }}</h5>
-                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                        </div>
-                        <div class="modal-body">
-                            @if($product->image)
-                                <div class="text-center mb-3">
-                                    <img src="{{ asset('storage/' . $product->image) }}" 
-                                         alt="{{ $product->name }}" 
-                                         class="img-fluid rounded" 
-                                         style="max-height: 150px;">
-                                </div>
-                            @endif
-                            <div class="alert alert-info">
-                                <small>
-                                    <i class="fas fa-info-circle"></i> 
-                                    The farmer will review your bid and may accept or reject it.
-                                </small>
-                            </div>
-                            <p><strong>Current Price:</strong> Ksh {{ number_format($product->price, 2) }}</p>
-                            <div class="mb-3">
-                                <label for="amount{{ $product->id }}" class="form-label">Your Bid Amount (Ksh)</label>
-                                <input type="number" class="form-control" id="amount{{ $product->id }}" 
-                                       name="amount" step="0.01" min="0.01" 
-                                       value="{{ $product->price }}" required>
-                                <div class="form-text">Enter your proposed price for this product</div>
-                            </div>
-                        </div>
-                        <div class="modal-footer">
-                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                            <button type="submit" class="btn btn-warning">
-                                <i class="fas fa-paper-plane"></i> Submit Bid
-                            </button>
-                        </div>
-                    </form>
-                </div>
-            </div>
-        </div>
-
-        <!-- Purchase Modal -->
-        <div class="modal fade" id="purchaseModal{{ $product->id }}" tabindex="-1">
-            <div class="modal-dialog">
-                <div class="modal-content">
-                    <form action="{{ route('buyer.purchase', $product) }}" method="POST">
-                        @csrf
-                        <div class="modal-header">
-                            <h5 class="modal-title">Purchase - {{ $product->name }}</h5>
-                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                        </div>
-                        <div class="modal-body">
-                            @if($product->image)
-                                <div class="text-center mb-3">
-                                    <img src="{{ asset('storage/' . $product->image) }}" 
-                                         alt="{{ $product->name }}" 
-                                         class="img-fluid rounded" 
-                                         style="max-height: 150px;">
-                                </div>
-                            @endif
-                            <p><strong>Price:</strong> Ksh {{ number_format($product->price, 2) }} per unit</p>
-                            <p><strong>Available:</strong> {{ $product->quantity }} units</p>
-                            
-                            <div class="mb-3">
-                                <label for="quantity{{ $product->id }}" class="form-label">Quantity</label>
-                                <input type="number" class="form-control" id="quantity{{ $product->id }}" 
-                                       name="quantity" min="1" max="{{ $product->quantity }}" 
-                                       value="1" required>
-                            </div>
-                            
-                            <div class="alert alert-warning">
-                                <small>
-                                    <i class="fas fa-truck"></i> 
-                                    Delivery cost will be calculated based on your location
-                                </small>
-                            </div>
-                            
-                            <p class="total-price fw-bold">
-                                Subtotal: Ksh <span id="totalPrice{{ $product->id }}">{{ number_format($product->price, 2) }}</span>
-                            </p>
-                        </div>
-                        <div class="modal-footer">
-                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                            <button type="submit" class="btn btn-success">
-                                <i class="fas fa-credit-card"></i> Proceed to Checkout
-                            </button>
-                        </div>
-                    </form>
-                </div>
-            </div>
-        </div>
-    </div>
-    @empty
-    <div class="col-12">
-        <div class="alert alert-info text-center py-5">
-            <i class="fas fa-search fa-3x mb-3"></i>
-            <h4>No Products Available</h4>
-            <p class="mb-0">There are no products available in the marketplace at the moment.</p>
-            <p>Please check back later or contact farmers directly.</p>
-        </div>
-    </div>
-    @endforelse
-</div>
-
-<!-- Product Quick View Modal -->
-<div class="modal fade" id="productQuickView" tabindex="-1" aria-labelledby="quickViewTitle" aria-hidden="true">
-    <div class="modal-dialog modal-lg">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title" id="quickViewTitle">Product Details</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <div class="modal-body" id="quickViewContent">
-                <!-- Content will be loaded via JavaScript -->
-                <div class="text-center py-4">
-                    <div class="spinner-border text-success" role="status">
-                        <span class="visually-hidden">Loading...</span>
+                <!-- Card Body -->
+                <div class="card-body d-flex flex-column">
+                    <!-- Product Info -->
+                    <div class="mb-2">
+                        <h6 class="card-title fw-semibold mb-1 text-dark">{{ $product->name }}</h6>
+                        <p class="card-text text-muted small mb-2 line-clamp-2">
+                            {{ Str::limit($product->description, 70) }}
+                        </p>
                     </div>
-                    <p class="mt-2">Loading product details...</p>
+
+                    <!-- Farmer Info -->
+                    <div class="mb-3">
+                        <div class="d-flex align-items-center text-muted small">
+                            <i class="fas fa-user me-1"></i>
+                            <span class="fw-medium">{{ $product->farmer->name }}</span>
+                        </div>
+                        <div class="d-flex align-items-center text-muted small mt-1">
+                            <i class="fas fa-tag me-1"></i>
+                            <span class="text-capitalize">{{ $product->category }}</span>
+                        </div>
+                    </div>
+
+                    <!-- Pricing and Stock -->
+                    <div class="mt-auto">
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <div>
+                                <span class="h5 text-success fw-bold mb-0">Ksh {{ number_format($product->price, 2) }}</span>
+                                <small class="text-muted d-block">per unit</small>
+                            </div>
+                            <div class="text-end">
+                                <small class="{{ $product->quantity > 10 ? 'text-success' : 'text-warning' }} fw-medium">
+                                    <i class="fas fa-box me-1"></i>{{ $product->quantity }} available
+                                </small>
+                            </div>
+                        </div>
+
+                        <!-- Action Buttons -->
+                        <div class="d-grid gap-2">
+                            @if($product->is_available && $product->quantity > 0)
+                                <div class="btn-group" role="group">
+                                    @if($product->accepts_bids)
+                                    <button class="btn btn-outline-warning btn-sm" 
+                                            data-bs-toggle="modal" 
+                                            data-bs-target="#bidModal{{ $product->id }}">
+                                        <i class="fas fa-gavel me-1"></i>Bid
+                                    </button>
+                                    @endif
+                                    <button class="btn btn-success btn-sm flex-fill" 
+                                            data-bs-toggle="modal" 
+                                            data-bs-target="#purchaseModal{{ $product->id }}">
+                                        <i class="fas fa-shopping-cart me-1"></i>Buy
+                                    </button>
+                                </div>
+                            @else
+                                <button class="btn btn-secondary btn-sm" disabled>
+                                    <i class="fas fa-times me-1"></i>Out of Stock
+                                </button>
+                            @endif
+                        </div>
+                    </div>
                 </div>
             </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
-                    <i class="fas fa-times"></i> Close
-                </button>
-                <a href="#" class="btn btn-outline-success" id="fullDetailsBtn">
-                    <i class="fas fa-external-link-alt"></i> View Full Details
-                </a>
+
+            <!-- Bid Modal -->
+            <div class="modal fade" id="bidModal{{ $product->id }}" tabindex="-1">
+                <div class="modal-dialog modal-dialog-centered">
+                    <div class="modal-content border-0 shadow">
+                        <form action="{{ route('buyer.place-bid', $product) }}" method="POST">
+                            @csrf
+                            <div class="modal-header bg-light">
+                                <h5 class="modal-title fw-semibold">Place Bid - {{ $product->name }}</h5>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                            </div>
+                            <div class="modal-body">
+                                @if($product->image)
+                                    <div class="text-center mb-3">
+                                        <img src="{{ asset('storage/' . $product->image) }}" 
+                                             alt="{{ $product->name }}" 
+                                             class="img-fluid rounded" 
+                                             style="max-height: 120px;">
+                                    </div>
+                                @endif
+                                
+                                <div class="alert alert-info border-0">
+                                    <div class="d-flex">
+                                        <i class="fas fa-info-circle me-2 mt-1"></i>
+                                        <div class="small">
+                                            The farmer will review your bid and may accept or reject it.
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <div class="mb-3">
+                                    <label class="form-label fw-medium">Current Price</label>
+                                    <div class="form-control bg-light">Ksh {{ number_format($product->price, 2) }}</div>
+                                </div>
+                                
+                                <div class="mb-3">
+                                    <label for="amount{{ $product->id }}" class="form-label fw-medium">Your Bid Amount (Ksh)</label>
+                                    <input type="number" class="form-control" id="amount{{ $product->id }}" 
+                                           name="amount" step="0.01" min="0.01" 
+                                           value="{{ $product->price }}" required>
+                                    <div class="form-text">Enter your proposed price for this product</div>
+                                </div>
+                            </div>
+                            <div class="modal-footer border-0">
+                                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                                <button type="submit" class="btn btn-warning">
+                                    <i class="fas fa-paper-plane me-1"></i>Submit Bid
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Purchase Modal -->
+            <div class="modal fade" id="purchaseModal{{ $product->id }}" tabindex="-1">
+                <div class="modal-dialog modal-dialog-centered">
+                    <div class="modal-content border-0 shadow">
+                        <form action="{{ route('buyer.purchase', $product) }}" method="POST" id="purchaseForm{{ $product->id }}">
+                            @csrf
+                            <div class="modal-header bg-success text-white">
+                                <h5 class="modal-title fw-semibold">Purchase - {{ $product->name }}</h5>
+                                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                            </div>
+                            <div class="modal-body">
+                                @if($product->image)
+                                    <div class="text-center mb-3">
+                                        <img src="{{ asset('storage/' . $product->image) }}" 
+                                             alt="{{ $product->name }}" 
+                                             class="img-fluid rounded" 
+                                             style="max-height: 120px;">
+                                    </div>
+                                @endif
+                                
+                                <div class="row g-3">
+                                    <div class="col-6">
+                                        <div class="border rounded p-2 text-center bg-light">
+                                            <small class="text-muted d-block">Price</small>
+                                            <strong class="text-success">Ksh {{ number_format($product->price, 2) }}</strong>
+                                        </div>
+                                    </div>
+                                    <div class="col-6">
+                                        <div class="border rounded p-2 text-center bg-light">
+                                            <small class="text-muted d-block">Available</small>
+                                            <strong>{{ $product->quantity }} units</strong>
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <div class="mt-3">
+                                    <label for="quantity{{ $product->id }}" class="form-label fw-medium">Quantity</label>
+                                    <input type="number" class="form-control" id="quantity{{ $product->id }}" 
+                                           name="quantity" min="1" max="{{ $product->quantity }}" 
+                                           value="1" required>
+                                    <div class="form-text">Maximum available: {{ $product->quantity }} units</div>
+                                </div>
+                                
+                                <div class="alert alert-warning border-0 mt-3">
+                                    <div class="d-flex">
+                                        <i class="fas fa-truck me-2 mt-1"></i>
+                                        <div class="small">
+                                            Delivery cost will be calculated based on your location
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <div class="border rounded p-3 bg-light">
+                                    <div class="d-flex justify-content-between mb-1">
+                                        <span class="text-muted">Unit Price:</span>
+                                        <span>Ksh {{ number_format($product->price, 2) }}</span>
+                                    </div>
+                                    <div class="d-flex justify-content-between mb-1">
+                                        <span class="text-muted">Quantity:</span>
+                                        <span id="quantityDisplay{{ $product->id }}">1</span>
+                                    </div>
+                                    <hr class="my-2">
+                                    <div class="d-flex justify-content-between fw-semibold">
+                                        <span>Subtotal:</span>
+                                        <span class="text-success">Ksh <span id="totalPrice{{ $product->id }}">{{ number_format($product->price, 2) }}</span></span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="modal-footer border-0">
+                                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                                <button type="submit" class="btn btn-success" id="purchaseBtn{{ $product->id }}">
+                                    <i class="fas fa-credit-card me-1"></i>Proceed to Checkout
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+        @empty
+        <div class="col-12">
+            <div class="text-center py-5">
+                <div class="mb-4">
+                    <i class="fas fa-search fa-4x text-muted mb-3"></i>
+                    <h3 class="text-muted">No Products Available</h3>
+                    <p class="text-muted mb-4">There are no products available in the marketplace at the moment.</p>
+                    <a href="{{ route('buyer.market') }}" class="btn btn-success">
+                        <i class="fas fa-refresh me-1"></i>Refresh Page
+                    </a>
+                </div>
+            </div>
+        </div>
+        @endforelse
+    </div>
+
+    <!-- Pagination -->
+    @if($products->hasPages())
+    <div class="row mt-4">
+        <div class="col-12">
+            <div class="d-flex justify-content-center">
+                {{ $products->links() }}
             </div>
         </div>
     </div>
+    @endif
 </div>
 @endsection
 
 @push('styles')
 <style>
-    .market-product-card {
+    .product-card {
         transition: all 0.3s ease;
-        border: none;
-        box-shadow: 0 2px 8px rgba(0,0,0,0.1);
-    }
-    
-    .market-product-card:hover {
-        transform: translateY(-5px);
-        box-shadow: 0 4px 15px rgba(0,0,0,0.15);
-    }
-    
-    .product-image-section {
-        position: relative;
+        border-radius: 12px;
         overflow: hidden;
-        border-radius: 8px 8px 0 0;
+    }
+    
+    .product-card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 8px 25px rgba(0,0,0,0.15) !important;
+    }
+    
+    .hover-shadow:hover {
+        box-shadow: 0 8px 25px rgba(0,0,0,0.15) !important;
+    }
+    
+    .product-image-container {
+        overflow: hidden;
     }
     
     .product-image {
-        height: 200px;
-        object-fit: cover;
-        cursor: pointer;
         transition: transform 0.3s ease;
     }
     
-    .product-image:hover {
+    .product-card:hover .product-image {
         transform: scale(1.05);
     }
     
-    .product-image-placeholder {
-        height: 200px;
-        background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+    .line-clamp-2 {
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
     }
     
-    .product-actions-overlay {
-        position: absolute;
-        top: 10px;
-        right: 10px;
-        opacity: 0;
-        transition: opacity 0.3s ease;
+    .modal-content {
+        border-radius: 12px;
     }
     
-    .market-product-card:hover .product-actions-overlay {
-        opacity: 1;
+    .btn {
+        border-radius: 8px;
     }
     
-    .product-badges {
-        position: absolute;
-        top: 10px;
-        left: 10px;
+    .form-control, .form-select {
+        border-radius: 8px;
     }
     
-    .product-pricing {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        margin-top: 1rem;
-    }
-    
-    .price-section {
-        flex: 1;
-    }
-    
-    .stock-section {
-        text-align: right;
-    }
-    
-    .action-buttons {
-        display: flex;
-        justify-content: space-between;
-    }
-    
-    .action-buttons .btn {
-        flex: 1;
-        margin: 0 2px;
+    .badge {
+        border-radius: 6px;
+        font-size: 0.75rem;
     }
 </style>
 @endpush
 
 @push('scripts')
 <script>
-    // Calculate total price for purchase modals
     document.addEventListener('DOMContentLoaded', function() {
+        // Price calculation for purchase modals
         @foreach($products as $product)
         const quantityInput{{ $product->id }} = document.getElementById('quantity{{ $product->id }}');
+        const quantityDisplay{{ $product->id }} = document.getElementById('quantityDisplay{{ $product->id }}');
         const totalPrice{{ $product->id }} = document.getElementById('totalPrice{{ $product->id }}');
+        const purchaseForm{{ $product->id }} = document.getElementById('purchaseForm{{ $product->id }}');
+        const purchaseBtn{{ $product->id }} = document.getElementById('purchaseBtn{{ $product->id }}');
         
         if (quantityInput{{ $product->id }} && totalPrice{{ $product->id }}) {
             quantityInput{{ $product->id }}.addEventListener('input', function() {
                 const quantity = parseInt(this.value) || 0;
                 const price = {{ $product->price }};
                 const subtotal = quantity * price;
+                
+                if (quantityDisplay{{ $product->id }}) {
+                    quantityDisplay{{ $product->id }}.textContent = quantity;
+                }
+                
                 totalPrice{{ $product->id }}.textContent = subtotal.toLocaleString('en-KE', {
                     minimumFractionDigits: 2,
                     maximumFractionDigits: 2
                 });
             });
         }
-        @endforeach
 
-        // Initialize tooltips
-        var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
-        var tooltipList = tooltipTriggerList.map(function (tooltipTriggerEl) {
-            return new bootstrap.Tooltip(tooltipTriggerEl);
-        });
+        if (purchaseForm{{ $product->id }}) {
+            purchaseForm{{ $product->id }}.addEventListener('submit', function(e) {
+                if (purchaseBtn{{ $product->id }}) {
+                    purchaseBtn{{ $product->id }}.disabled = true;
+                    purchaseBtn{{ $product->id }}.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i>Processing...';
+                }
+            });
+        }
+        @endforeach
 
         // Search and filter functionality
         const searchInput = document.getElementById('searchInput');
@@ -416,149 +441,80 @@
                 const matchesSearch = name.includes(searchTerm);
                 const matchesCategory = !category || itemCategory === category;
 
-                if (matchesSearch && matchesCategory) {
-                    item.style.display = 'block';
-                } else {
-                    item.style.display = 'none';
-                }
+                item.style.display = (matchesSearch && matchesCategory) ? 'block' : 'none';
             });
         }
 
         searchInput.addEventListener('input', filterProducts);
         categoryFilter.addEventListener('change', filterProducts);
+
+        // Reset modal states when closed
+        @foreach($products as $product)
+        const purchaseModal{{ $product->id }} = document.getElementById('purchaseModal{{ $product->id }}');
+        if (purchaseModal{{ $product->id }}) {
+            purchaseModal{{ $product->id }}.addEventListener('hidden.bs.modal', function () {
+                const purchaseBtn = document.getElementById('purchaseBtn{{ $product->id }}');
+                if (purchaseBtn) {
+                    purchaseBtn.disabled = false;
+                    purchaseBtn.innerHTML = '<i class="fas fa-credit-card me-1"></i>Proceed to Checkout';
+                }
+            });
+        }
+        @endforeach
     });
 
-// Quick View Functionality
-function openQuickView(productId) {
-    // Show loading state
-    const quickViewContent = document.getElementById('quickViewContent');
-    quickViewContent.innerHTML = `
-        <div class="text-center py-5">
-            <div class="spinner-border text-success" role="status">
-                <span class="visually-hidden">Loading...</span>
-            </div>
-            <p class="mt-2">Loading product details...</p>
-        </div>
-    `;
-    
-    // Show the modal
-    const quickViewModal = new bootstrap.Modal(document.getElementById('productQuickView'));
-    quickViewModal.show();
-    
-    // Fetch product details via AJAX
-    fetch(`/buyer/products/${productId}/quick-view`, {
-        method: 'GET',
-        headers: {
-            'Content-Type': 'application/json',
-            'X-CSRF-TOKEN': '{{ csrf_token() }}'
-        }
-    })
-    .then(response => response.json())
-    .then(data => {
-        if (data.success) {
-            // Update modal title
-            document.getElementById('quickViewTitle').textContent = data.product.name;
-            
-            // Update modal content
-            quickViewContent.innerHTML = data.html;
-        } else {
-            quickViewContent.innerHTML = `
-                <div class="alert alert-danger text-center">
-                    <i class="fas fa-exclamation-triangle"></i>
-                    <p>Failed to load product details. Please try again.</p>
-                    <button class="btn btn-sm btn-outline-danger" onclick="openQuickView(${productId})">
-                        Retry
-                    </button>
-                </div>
-            `;
-        }
-    })
-    .catch(error => {
-        console.error('Error:', error);
-        quickViewContent.innerHTML = `
-            <div class="alert alert-danger text-center">
-                <i class="fas fa-exclamation-triangle"></i>
-                <p>Network error. Please check your connection and try again.</p>
-                <button class="btn btn-sm btn-outline-danger" onclick="openQuickView(${productId})">
-                    Retry
-                </button>
-            </div>
-        `;
-    });
-}
-
-function closeQuickView() {
-    const quickViewModal = bootstrap.Modal.getInstance(document.getElementById('productQuickView'));
-    quickViewModal.hide();
-}
-
-// Update the product image click handler and quick view button
-document.addEventListener('DOMContentLoaded', function() {
-    // Update all product image clicks to use quick view
-    document.querySelectorAll('.product-image').forEach(img => {
-        img.style.cursor = 'pointer';
-        img.addEventListener('click', function() {
-            const productId = this.closest('.product-item').dataset.productId;
-            openQuickView(productId);
+    function addToCart(productId) {
+        const quantity = 1;
+        
+        fetch(`/buyer/cart/add/${productId}`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRF-TOKEN': '{{ csrf_token() }}'
+            },
+            body: JSON.stringify({ quantity: quantity })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                // Show toast notification
+                showToast('success', data.message);
+                updateCartCount(data.cart_count);
+            } else {
+                showToast('error', data.error || 'Failed to add product to cart');
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            showToast('error', 'Failed to add product to cart');
         });
-    });
-    
-    // Update all quick view buttons
-    document.querySelectorAll('[onclick*="openProductModal"]').forEach(btn => {
-        const oldOnClick = btn.getAttribute('onclick');
-        const productId = oldOnClick.match(/openProductModal\((\d+)\)/)[1];
-        btn.setAttribute('onclick', `openQuickView(${productId})`);
-    });
-});
-
-function addToCart(productId) {
-    const quantity = 1; // Default quantity
-    
-    fetch(`/buyer/cart/add/${productId}`, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            'X-CSRF-TOKEN': '{{ csrf_token() }}'
-        },
-        body: JSON.stringify({ quantity: quantity })
-    })
-    .then(response => response.json())
-    .then(data => {
-        if (data.success) {
-            // Show success message
-            const toast = document.createElement('div');
-            toast.className = 'alert alert-success alert-dismissible fade show position-fixed';
-            toast.style.top = '20px';
-            toast.style.right = '20px';
-            toast.style.zIndex = '9999';
-            toast.innerHTML = `
-                <i class="fas fa-check-circle"></i> ${data.message}
-                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-            `;
-            document.body.appendChild(toast);
-            
-            // Update cart count in navbar (if you add it)
-            updateCartCount(data.cart_count);
-            
-            setTimeout(() => {
-                toast.remove();
-            }, 3000);
-        } else {
-            alert(data.error || 'Failed to add product to cart');
-        }
-    })
-    .catch(error => {
-        console.error('Error:', error);
-        alert('Failed to add product to cart');
-    });
-}
-
-function updateCartCount(count) {
-    // Update cart count in navbar if you have a cart indicator
-    const cartCountElement = document.getElementById('cartCount');
-    if (cartCountElement) {
-        cartCountElement.textContent = count;
     }
-}
+
+    function updateCartCount(count) {
+        const cartCountElement = document.getElementById('cartCount');
+        if (cartCountElement) {
+            cartCountElement.textContent = count;
+        }
+    }
+
+    function showToast(type, message) {
+        // Simple toast implementation
+        const toast = document.createElement('div');
+        toast.className = `alert alert-${type} alert-dismissible fade show position-fixed`;
+        toast.style.top = '20px';
+        toast.style.right = '20px';
+        toast.style.zIndex = '9999';
+        toast.style.minWidth = '300px';
+        toast.innerHTML = `
+            <i class="fas fa-${type === 'success' ? 'check-circle' : 'exclamation-triangle'} me-2"></i>
+            ${message}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        `;
+        document.body.appendChild(toast);
+        
+        setTimeout(() => {
+            toast.remove();
+        }, 5000);
+    }
 </script>
 @endpush

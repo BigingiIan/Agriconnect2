@@ -71,8 +71,6 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/bids', [FarmerController::class, 'bids'])->name('bids');
         Route::post('/bids/{bid}/accept', [FarmerController::class, 'acceptBid'])->name('bids.accept');
         Route::post('/bids/{bid}/reject', [FarmerController::class, 'rejectBid'])->name('bids.reject');
-        // Bid checkout route
-Route::get('/checkout/bid/{order}', [BuyerController::class, 'checkoutBidOrder'])->name('checkout.bid');
 
         // Sales management
         Route::get('/sales', [FarmerController::class, 'sales'])->name('sales');
@@ -81,52 +79,55 @@ Route::get('/checkout/bid/{order}', [BuyerController::class, 'checkoutBidOrder']
 
     // Buyer Routes  
     Route::middleware(['role:buyer'])->prefix('buyer')->name('buyer.')->group(function () {
+        // Dashboard and listings
         Route::get('/dashboard', [BuyerController::class, 'dashboard'])->name('dashboard');
         Route::get('/market', [BuyerController::class, 'market'])->name('market');
         Route::get('/orders', [BuyerController::class, 'orders'])->name('orders');
         Route::get('/bids', [BuyerController::class, 'bids'])->name('bids');
-        // In the buyer routes group
-Route::get('/checkout/bid/{order}', [BuyerController::class, 'checkoutBidOrder'])->name('checkout.bid');
+        
+        Route::get('/receipt/{order}/download', [BuyerController::class, 'downloadReceipt'])->name('buyer.receipt.download');
 
-        // Quick view route
-Route::get('/products/{product}/quick-view', [BuyerController::class, 'quickView'])->name('products.quick-view');
+        // Quick view
+        Route::get('/products/{product}/quick-view', [BuyerController::class, 'quickView'])->name('products.quick-view');
         
         // Purchase and bidding
         Route::post('/products/{product}/bid', [BuyerController::class, 'placeBid'])->name('place-bid');
         Route::post('/products/{product}/purchase', [BuyerController::class, 'purchase'])->name('purchase');
-        Route::get('/checkout/{order}', [BuyerController::class, 'checkout'])->name('checkout');
-        // Add this bid checkout route
-Route::get('/checkout/bid/{order}', [BuyerController::class, 'checkoutBidOrder'])->name('checkout.bid');
-Route::post('/payment/{order}', [BuyerController::class, 'processPayment'])->name('payment');
+        
+        // Add this to your buyer routes
+Route::get('/receipt/{order}/download', [BuyerController::class, 'downloadReceipt'])->name('receipt.download');
+
+        // Cart routes
+        Route::get('/cart', [BuyerController::class, 'cart'])->name('cart');
+        Route::post('/cart/add/{product}', [BuyerController::class, 'addToCart'])->name('cart.add');
+        Route::post('/cart/update/{product}', [BuyerController::class, 'updateCart'])->name('cart.update');
+        Route::post('/cart/remove/{product}', [BuyerController::class, 'removeFromCart'])->name('cart.remove');
+        Route::post('/cart/clear', [BuyerController::class, 'clearCart'])->name('cart.clear');
+        
+        // Checkout routes - FIXED: No conflicts
+        Route::get('/checkout/cart', [BuyerController::class, 'checkoutCart'])->name('checkout.cart');
+        Route::post('/checkout/process', [BuyerController::class, 'processCartCheckout'])->name('checkout.process');
+        Route::get('/checkout/{order}', [BuyerController::class, 'checkout'])->name('checkout'); // Single product checkout
+        Route::get('/checkout/bid/{order}', [BuyerController::class, 'checkoutBidOrder'])->name('checkout.bid'); // Bid checkout
+        
+        // Payment
+        Route::post('/payment/{order}', [BuyerController::class, 'processPayment'])->name('payment');
+        
+        // Tracking
         Route::get('/track-order/{order}', [BuyerController::class, 'trackOrder'])->name('track-order');
-
-// Cart routes
-    Route::get('/cart', [BuyerController::class, 'cart'])->name('cart');
-    Route::post('/cart/add/{product}', [BuyerController::class, 'addToCart'])->name('cart.add');
-    Route::post('/cart/update/{product}', [BuyerController::class, 'updateCart'])->name('cart.update');
-    Route::post('/cart/remove/{product}', [BuyerController::class, 'removeFromCart'])->name('cart.remove');
-    Route::post('/cart/clear', [BuyerController::class, 'clearCart'])->name('cart.clear');
-    
-        // Add this bid checkout route
-    Route::get('/checkout/bid/{order}', [BuyerController::class, 'checkoutBidOrder'])->name('checkout.bid');
-    
-
-    // Checkout routes for cart
-    Route::get('/checkout', [BuyerController::class, 'checkout'])->name('checkout');
-    Route::post('/checkout/process', [BuyerController::class, 'processCartCheckout'])->name('checkout.process');
-    
-    // Keep the existing single product checkout (for backward compatibility)
-    Route::get('/checkout/{order}', [BuyerController::class, 'checkout'])->name('checkout.order');
-    Route::post('/payment/{order}', [BuyerController::class, 'processPayment'])->name('payment');
     });
 
-// Driver Routes
-Route::middleware(['role:driver'])->prefix('driver')->name('driver.')->group(function () {
-    Route::get('/dashboard', [DriverController::class, 'dashboard'])->name('dashboard');
-    Route::get('/deliveries', [DriverController::class, 'deliveries'])->name('deliveries');
-    Route::get('/deliveries/{order}', [DriverController::class, 'showDelivery'])->name('deliveries.show');
-    Route::post('/deliveries/{order}/update-status', [DriverController::class, 'updateDeliveryStatus'])->name('deliveries.update-status');
-    Route::post('/location/update', [DriverController::class, 'updateLocation'])->name('location.update');
+    // Driver Routes - FIXED: Properly placed outside buyer group
+    Route::middleware(['role:driver'])->prefix('driver')->name('driver.')->group(function () {
+        Route::get('/dashboard', [DriverController::class, 'dashboard'])->name('dashboard');
+        Route::get('/deliveries', [DriverController::class, 'deliveries'])->name('deliveries');
+        Route::get('/deliveries/{order}', [DriverController::class, 'showDelivery'])->name('deliveries.show');
+        Route::post('/deliveries/{order}/update-status', [DriverController::class, 'updateDeliveryStatus'])->name('deliveries.update-status');
+        Route::post('/location/update', [DriverController::class, 'updateLocation'])->name('location.update');
+        Route::post('/toggle-availability', [DriverController::class, 'toggleAvailability'])->name('toggle-availability');
+          // ADD THIS MISSING ROUTE:
+    Route::get('/location/current', [DriverController::class, 'getCurrentLocation'])->name('location.current');
+    
     Route::post('/toggle-availability', [DriverController::class, 'toggleAvailability'])->name('toggle-availability');
-});
+    });
 });

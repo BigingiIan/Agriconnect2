@@ -54,6 +54,35 @@ class DriverController extends Controller
         ));
     }
 
+    // Add this method to your DriverController
+public function getCurrentLocation(Request $request)
+{
+    $driverId = $request->get('driver_id') ?? Auth::id();
+    
+    // If user is not a driver and no driver_id provided, check if they're admin or the buyer
+    if (Auth::user()->role !== 'driver' && !$request->has('driver_id')) {
+        return response()->json([
+            'error' => 'Driver ID required'
+        ], 400);
+    }
+
+    $driverLocation = DriverLocation::where('driver_id', $driverId)->first();
+
+    if ($driverLocation) {
+        return response()->json([
+            'success' => true,
+            'latitude' => $driverLocation->latitude,
+            'longitude' => $driverLocation->longitude,
+            'location_updated_at' => $driverLocation->location_updated_at->toISOString(),
+            'driver_id' => $driverLocation->driver_id
+        ]);
+    }
+
+    return response()->json([
+        'success' => false,
+        'error' => 'Location not found for driver'
+    ], 404);
+}
     public function deliveries()
     {
         $deliveries = Order::where('driver_id', Auth::id())
