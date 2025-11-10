@@ -13,16 +13,26 @@ class CreateBidsTable extends Migration
             $table->foreignId('product_id')->constrained()->onDelete('cascade');
             $table->foreignId('buyer_id')->constrained('users')->onDelete('cascade');
             $table->decimal('amount', 10, 2);
-            $table->enum('status', ['pending', 'accepted', 'rejected'])->default('pending');
+            $table->enum('status', ['pending', 'accepted', 'rejected', 'expired', 'cancelled'])->default('pending');
+            $table->text('message')->nullable();
+            $table->timestamp('expires_at')->nullable();
+            $table->timestamp('accepted_at')->nullable();
+            $table->timestamp('rejected_at')->nullable();
+            $table->text('rejection_reason')->nullable();
             $table->timestamps();
             
-            // ADD INDEXES FOR BETTER PERFORMANCE
-            $table->index(['product_id', 'status']);
-            $table->index(['buyer_id', 'status']);
+            // COMPREHENSIVE INDEXING
+            $table->index(['product_id', 'status', 'created_at']);
+            $table->index(['buyer_id', 'status', 'created_at']);
+            $table->index(['status', 'expires_at']);
             $table->index('created_at');
+            $table->index('expires_at');
             
-            // ADD UNIQUE INDEX TO PREVENT DUPLICATE PENDING BIDS
-            $table->unique(['product_id', 'buyer_id', 'status']);
+            // PREVENT DUPLICATE ACTIVE BIDS
+            $table->unique(['product_id', 'buyer_id', 'status'], 'unique_active_bid');
+            
+            // ADD FOREIGN KEY FOR ORDER RELATIONSHIP
+            $table->foreignId('order_id')->nullable()->constrained('orders')->onDelete('set null');
         });
     }
 

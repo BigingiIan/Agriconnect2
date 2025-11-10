@@ -64,8 +64,7 @@
     <td>
         @if($order->status == 'pending' && $order->bid_id)
             {{-- Show checkout button for pending bid orders --}}
-            <a href="{{ route('buyer.checkout.bid', $order) }}" class="btn btn-success btn-sm">
-                <i class="fas fa-credit-card"></i> Checkout
+<a href="{{ route('buyer.checkout.bid', parameters: $order) }}" class="btn btn-success btn-sm">                <i class="fas fa-credit-card"></i> Checkout
             </a>
         @elseif($order->status == 'paid' || $order->status == 'shipped')
             <a href="{{ route('buyer.track-order', $order) }}" class="btn btn-info btn-sm">

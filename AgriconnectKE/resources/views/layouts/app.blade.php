@@ -75,14 +75,18 @@
         @php
             $cartCount = array_sum(array_column(session('cart', []), 'quantity'));
         @endphp
-        <li class="nav-item">
-            <a class="nav-link" href="{{ route('buyer.cart') }}">
-                <i class="fas fa-shopping-cart"></i> Cart
-                @if($cartCount > 0)
-                    <span class="badge bg-danger">{{ $cartCount }}</span>
-                @endif
-            </a>
-        </li>
+<!-- In your navigation menu -->
+<li class="nav-item">
+    <a class="nav-link position-relative" href="{{ route('buyer.cart') }}">
+        <i class="fas fa-shopping-cart"></i>
+        Cart
+        @auth
+    <span id="mobileCartCount" class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger {{ session('cart') && count(session('cart')) > 0 ? '' : 'd-none' }}">
+        {{ session('cart') ? array_sum(array_column(session('cart'), 'quantity')) : 0 }}
+    </span>
+        @endauth
+    </a>
+</li>
     @endif
 @endauth
     </nav>

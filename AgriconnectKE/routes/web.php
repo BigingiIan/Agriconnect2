@@ -43,6 +43,10 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/read-all', [NotificationController::class, 'markAllAsRead'])->name('read-all');
         Route::delete('/{notification}', [NotificationController::class, 'destroy'])->name('destroy');
         Route::post('/clear-all', [NotificationController::class, 'clearAll'])->name('clear-all');
+        
+        // API routes for real-time notifications
+        Route::get('/unread-count', [NotificationController::class, 'getUnreadCount'])->name('unread-count');
+        Route::get('/recent', [NotificationController::class, 'getRecentNotifications'])->name('recent');
     });
 
     // Admin Routes
@@ -85,8 +89,6 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/orders', [BuyerController::class, 'orders'])->name('orders');
         Route::get('/bids', [BuyerController::class, 'bids'])->name('bids');
         
-        Route::get('/receipt/{order}/download', [BuyerController::class, 'downloadReceipt'])->name('buyer.receipt.download');
-
         // Quick view
         Route::get('/products/{product}/quick-view', [BuyerController::class, 'quickView'])->name('products.quick-view');
         
@@ -94,9 +96,6 @@ Route::middleware(['auth'])->group(function () {
         Route::post('/products/{product}/bid', [BuyerController::class, 'placeBid'])->name('place-bid');
         Route::post('/products/{product}/purchase', [BuyerController::class, 'purchase'])->name('purchase');
         
-        // Add this to your buyer routes
-Route::get('/receipt/{order}/download', [BuyerController::class, 'downloadReceipt'])->name('receipt.download');
-
         // Cart routes
         Route::get('/cart', [BuyerController::class, 'cart'])->name('cart');
         Route::post('/cart/add/{product}', [BuyerController::class, 'addToCart'])->name('cart.add');
@@ -104,7 +103,7 @@ Route::get('/receipt/{order}/download', [BuyerController::class, 'downloadReceip
         Route::post('/cart/remove/{product}', [BuyerController::class, 'removeFromCart'])->name('cart.remove');
         Route::post('/cart/clear', [BuyerController::class, 'clearCart'])->name('cart.clear');
         
-        // Checkout routes - FIXED: No conflicts
+        // Checkout routes
         Route::get('/checkout/cart', [BuyerController::class, 'checkoutCart'])->name('checkout.cart');
         Route::post('/checkout/process', [BuyerController::class, 'processCartCheckout'])->name('checkout.process');
         Route::get('/checkout/{order}', [BuyerController::class, 'checkout'])->name('checkout'); // Single product checkout
@@ -113,21 +112,27 @@ Route::get('/receipt/{order}/download', [BuyerController::class, 'downloadReceip
         // Payment
         Route::post('/payment/{order}', [BuyerController::class, 'processPayment'])->name('payment');
         
+        // Receipt download
+        Route::get('/receipt/{order}/download', [BuyerController::class, 'downloadReceipt'])->name('receipt.download');
+        
         // Tracking
         Route::get('/track-order/{order}', [BuyerController::class, 'trackOrder'])->name('track-order');
     });
 
-    // Driver Routes - FIXED: Properly placed outside buyer group
+    // Driver Routes
     Route::middleware(['role:driver'])->prefix('driver')->name('driver.')->group(function () {
         Route::get('/dashboard', [DriverController::class, 'dashboard'])->name('dashboard');
         Route::get('/deliveries', [DriverController::class, 'deliveries'])->name('deliveries');
         Route::get('/deliveries/{order}', [DriverController::class, 'showDelivery'])->name('deliveries.show');
         Route::post('/deliveries/{order}/update-status', [DriverController::class, 'updateDeliveryStatus'])->name('deliveries.update-status');
         Route::post('/location/update', [DriverController::class, 'updateLocation'])->name('location.update');
+        Route::get('/location/current', [DriverController::class, 'getCurrentLocation'])->name('location.current');
         Route::post('/toggle-availability', [DriverController::class, 'toggleAvailability'])->name('toggle-availability');
-          // ADD THIS MISSING ROUTE:
-    Route::get('/location/current', [DriverController::class, 'getCurrentLocation'])->name('location.current');
+    });
     
-    Route::post('/toggle-availability', [DriverController::class, 'toggleAvailability'])->name('toggle-availability');
+    // API Routes for real-time features
+    Route::prefix('api')->name('api.')->group(function () {
+        Route::get('/driver-location/{driver}', [DriverController::class, 'getCurrentLocation'])->name('driver-location');
+        Route::get('/order-status/{order}', [BuyerController::class, 'getOrderStatus'])->name('order-status');
     });
 });

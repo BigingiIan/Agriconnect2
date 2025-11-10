@@ -18,9 +18,19 @@ class CreateUsersTable extends Migration
             $table->text('address');
             $table->decimal('latitude', 10, 8)->nullable();
             $table->decimal('longitude', 11, 8)->nullable();
-            $table->boolean('is_available')->default(true); // For drivers
+            $table->boolean('is_available')->default(true);
+            $table->string('avatar')->nullable();
+            $table->timestamp('email_verified_at')->nullable();
+            $table->timestamp('last_login_at')->nullable();
+            $table->string('timezone')->default('Africa/Nairobi');
             $table->rememberToken();
             $table->timestamps();
+            
+            // ADD COMPREHENSIVE INDEXES
+            $table->index(['role', 'is_available']);
+            $table->index(['latitude', 'longitude']);
+            $table->index('created_at');
+            $table->index('last_login_at');
         });
     }
 

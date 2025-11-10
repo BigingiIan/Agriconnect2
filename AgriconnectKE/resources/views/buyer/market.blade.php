@@ -133,41 +133,56 @@
 
                     <!-- Pricing and Stock -->
                     <div class="mt-auto">
-                        <div class="d-flex justify-content-between align-items-center mb-3">
-                            <div>
-                                <span class="h5 text-success fw-bold mb-0">Ksh {{ number_format($product->price, 2) }}</span>
-                                <small class="text-muted d-block">per unit</small>
-                            </div>
-                            <div class="text-end">
-                                <small class="{{ $product->quantity > 10 ? 'text-success' : 'text-warning' }} fw-medium">
-                                    <i class="fas fa-box me-1"></i>{{ $product->quantity }} available
-                                </small>
-                            </div>
-                        </div>
+                        
 
                         <!-- Action Buttons -->
-                        <div class="d-grid gap-2">
-                            @if($product->is_available && $product->quantity > 0)
-                                <div class="btn-group" role="group">
-                                    @if($product->accepts_bids)
-                                    <button class="btn btn-outline-warning btn-sm" 
-                                            data-bs-toggle="modal" 
-                                            data-bs-target="#bidModal{{ $product->id }}">
-                                        <i class="fas fa-gavel me-1"></i>Bid
-                                    </button>
-                                    @endif
-                                    <button class="btn btn-success btn-sm flex-fill" 
-                                            data-bs-toggle="modal" 
-                                            data-bs-target="#purchaseModal{{ $product->id }}">
-                                        <i class="fas fa-shopping-cart me-1"></i>Buy
-                                    </button>
-                                </div>
-                            @else
-                                <button class="btn btn-secondary btn-sm" disabled>
-                                    <i class="fas fa-times me-1"></i>Out of Stock
-                                </button>
-                            @endif
-                        </div>
+                        <!-- Action Buttons -->
+<div class="mt-auto">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+            <span class="h5 text-success fw-bold mb-0">Ksh {{ number_format($product->price, 2) }}</span>
+            <small class="text-muted d-block">per unit</small>
+        </div>
+        <div class="text-end">
+            <small class="{{ $product->quantity > 10 ? 'text-success' : 'text-warning' }} fw-medium">
+                <i class="fas fa-box me-1"></i>{{ $product->quantity }} available
+            </small>
+        </div>
+    </div>
+
+    <!-- Action Buttons -->
+    <div class="d-grid gap-2">
+        @if($product->is_available && $product->quantity > 0)
+            <div class="btn-group" role="group">
+                @if($product->accepts_bids)
+                <button class="btn btn-outline-warning btn-sm" 
+                        data-bs-toggle="modal" 
+                        data-bs-target="#bidModal{{ $product->id }}">
+                    <i class="fas fa-gavel me-1"></i>Bid
+                </button>
+                @endif
+                
+                <!-- Add to Cart Button -->
+                <button class="btn btn-outline-primary btn-sm" 
+                        onclick="addToCart({{ $product->id }})"
+                        id="addToCartBtn{{ $product->id }}">
+                    <i class="fas fa-cart-plus me-1"></i>Add to Cart
+                </button>
+                
+                <!-- Buy Now Button -->
+                <button class="btn btn-success btn-sm" 
+                        data-bs-toggle="modal" 
+                        data-bs-target="#purchaseModal{{ $product->id }}">
+                    <i class="fas fa-bolt me-1"></i>Buy Now
+                </button>
+            </div>
+        @else
+            <button class="btn btn-secondary btn-sm" disabled>
+                <i class="fas fa-times me-1"></i>Out of Stock
+            </button>
+        @endif
+    </div>
+</div>
                     </div>
                 </div>
             </div>
@@ -340,6 +355,8 @@
         border-radius: 12px;
         overflow: hidden;
     }
+
+    
     
     .product-card:hover {
         transform: translateY(-5px);
@@ -463,58 +480,122 @@
         @endforeach
     });
 
-    function addToCart(productId) {
-        const quantity = 1;
-        
-        fetch(`/buyer/cart/add/${productId}`, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'X-CSRF-TOKEN': '{{ csrf_token() }}'
-            },
-            body: JSON.stringify({ quantity: quantity })
+// Replace the existing addToCart function with this:
+function addToCart(productId, quantity = 1) {
+    const addButton = document.getElementById(`addToCartBtn${productId}`);
+    const originalText = addButton.innerHTML;
+    
+    // Show loading state
+    addButton.disabled = true;
+    addButton.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i>Adding...';
+    
+    fetch(`/buyer/cart/add/${productId}`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRF-TOKEN': '{{ csrf_token() }}',
+            'Accept': 'application/json'
+        },
+        body: JSON.stringify({ 
+            quantity: quantity,
+            _token: '{{ csrf_token() }}'
         })
-        .then(response => response.json())
-        .then(data => {
-            if (data.success) {
-                // Show toast notification
-                showToast('success', data.message);
-                updateCartCount(data.cart_count);
-            } else {
-                showToast('error', data.error || 'Failed to add product to cart');
-            }
-        })
-        .catch(error => {
-            console.error('Error:', error);
-            showToast('error', 'Failed to add product to cart');
-        });
-    }
-
-    function updateCartCount(count) {
-        const cartCountElement = document.getElementById('cartCount');
-        if (cartCountElement) {
-            cartCountElement.textContent = count;
+    })
+    .then(response => {
+        if (!response.ok) {
+            throw new Error('Network response was not ok');
         }
-    }
-
-    function showToast(type, message) {
-        // Simple toast implementation
-        const toast = document.createElement('div');
-        toast.className = `alert alert-${type} alert-dismissible fade show position-fixed`;
-        toast.style.top = '20px';
-        toast.style.right = '20px';
-        toast.style.zIndex = '9999';
-        toast.style.minWidth = '300px';
-        toast.innerHTML = `
-            <i class="fas fa-${type === 'success' ? 'check-circle' : 'exclamation-triangle'} me-2"></i>
-            ${message}
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-        `;
-        document.body.appendChild(toast);
+        return response.json();
+    })
+    .then(data => {
+        if (data.success) {
+            showToast('success', data.message || 'Product added to cart successfully!');
+            updateCartCount(data.cart_count);
+            
+            // Optional: Update button to show success state briefly
+            addButton.innerHTML = '<i class="fas fa-check me-1"></i>Added!';
+            addButton.classList.remove('btn-outline-primary');
+            addButton.classList.add('btn-success');
+            
+            setTimeout(() => {
+                addButton.disabled = false;
+                addButton.innerHTML = originalText;
+                addButton.classList.remove('btn-success');
+                addButton.classList.add('btn-outline-primary');
+            }, 2000);
+            
+        } else {
+            throw new Error(data.error || 'Failed to add product to cart');
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        showToast('error', error.message || 'Failed to add product to cart');
         
+        // Reset button state
+        addButton.disabled = false;
+        addButton.innerHTML = originalText;
+    });
+}
+
+// Enhanced updateCartCount function
+function updateCartCount(count) {
+    // Update navbar cart count
+    const cartCountElement = document.getElementById('cartCount');
+    if (cartCountElement) {
+        cartCountElement.textContent = count;
+        cartCountElement.classList.remove('d-none');
+        
+        // Add animation
+        cartCountElement.classList.add('pulse-animation');
         setTimeout(() => {
-            toast.remove();
-        }, 5000);
+            cartCountElement.classList.remove('pulse-animation');
+        }, 500);
     }
+    
+    // Update mobile cart count if exists
+    const mobileCartCount = document.getElementById('mobileCartCount');
+    if (mobileCartCount) {
+        mobileCartCount.textContent = count;
+        mobileCartCount.classList.remove('d-none');
+    }
+}
+
+// Enhanced toast notification
+function showToast(type, message) {
+    // Remove existing toasts
+    const existingToasts = document.querySelectorAll('.custom-toast');
+    existingToasts.forEach(toast => toast.remove());
+    
+    const toast = document.createElement('div');
+    toast.className = `custom-toast alert alert-${type} alert-dismissible fade show position-fixed`;
+    toast.style.top = '20px';
+    toast.style.right = '20px';
+    toast.style.zIndex = '9999';
+    toast.style.minWidth = '300px';
+    toast.style.borderRadius = '8px';
+    toast.style.boxShadow = '0 4px 12px rgba(0,0,0,0.15)';
+    
+    const icon = type === 'success' ? 'fa-check-circle' : 
+                type === 'error' ? 'fa-exclamation-triangle' : 
+                type === 'warning' ? 'fa-exclamation-circle' : 'fa-info-circle';
+    
+    toast.innerHTML = `
+        <div class="d-flex align-items-center">
+            <i class="fas ${icon} me-2 fs-5"></i>
+            <div class="flex-grow-1">${message}</div>
+            <button type="button" class="btn-close btn-close-sm" data-bs-dismiss="alert"></button>
+        </div>
+    `;
+    
+    document.body.appendChild(toast);
+    
+    // Auto remove after 5 seconds
+    setTimeout(() => {
+        if (toast.parentNode) {
+            toast.remove();
+        }
+    }, 5000);
+}
 </script>
 @endpush
