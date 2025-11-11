@@ -1,5 +1,5 @@
 <?php
-// database/migrations/2024_01_01_000010_add_missing_columns_to_tables.php
+
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
