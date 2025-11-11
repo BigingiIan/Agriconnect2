@@ -184,84 +184,113 @@ class FarmerController extends Controller
     }
 
     // FIXED ACCEPT BID METHOD - COMPLETE VERSION
-     public function acceptBid(Bid $bid)
-    {
-        if ($bid->product->farmer_id !== Auth::id()) {
-            abort(403, 'Unauthorized action.');
-        }
-
-        // Check if product is still available
-        if ($bid->product->quantity < 1) {
-            return redirect()->route('farmer.bids')
-                ->with('error', 'Product is out of stock. Cannot accept bid.');
-        }
-
-        // Calculate delivery cost
-        $deliveryService = new DeliveryService();
-        $buyer = $bid->buyer;
-        $farmer = Auth::user();
-        $deliveryCost = $deliveryService->calculateDeliveryCost($buyer, $farmer);
-        
-        $totalAmount = $bid->amount + $deliveryCost;
-
-        // Create order from accepted bid
-        $order = Order::create([
-            'product_id' => $bid->product_id,
-            'buyer_id' => $bid->buyer_id,
-            'farmer_id' => Auth::id(),
-            'bid_id' => $bid->id,
-            'amount' => $totalAmount, // Include delivery cost
-            'quantity' => 1, // Default quantity for bids
-            'status' => 'pending', // Order is created but payment is pending
-            'delivery_cost' => $deliveryCost,
-            'delivery_address' => $bid->buyer->address,
-            'delivery_lat' => $bid->buyer->latitude ?? -1.2921, // Default Nairobi coordinates
-            'delivery_lng' => $bid->buyer->longitude ?? 36.8219,
-        ]);
-
-        // Update bid status
-        $bid->update(['status' => 'accepted']);
-
-        // Reject other bids for the same product
-        Bid::where('product_id', $bid->product_id)
-            ->where('id', '!=', $bid->id)
-            ->where('status', 'pending')
-            ->update(['status' => 'rejected']);
-
-        // Update product quantity
-        $bid->product->decrement('quantity', 1);
-
-        // Mark product as unavailable if quantity reaches 0
-        if ($bid->product->quantity <= 0) {
-            $bid->product->update(['is_available' => false]);
-        }
-
-        // Notify buyer with checkout link
-        Notification::create([
-            'user_id' => $bid->buyer_id,
-            'title' => 'Bid Accepted! 🎉',
-            'message' => "Your bid of Ksh " . number_format($bid->amount, 2) . " for {$bid->product->name} has been accepted! Total amount: Ksh " . number_format($totalAmount, 2) . " (including delivery).",
-            'type' => 'success',
-            'data' => [
-                'order_id' => $order->id,
-                'action_url' => route('buyer.checkout.bid', $order),
-                'action_text' => 'Complete Purchase'
-            ]
-        ]);
-
-        // Also notify the farmer
-        Notification::create([
-            'user_id' => Auth::id(),
-            'title' => 'Bid Accepted',
-            'message' => "You accepted a bid for {$bid->product->name}. Waiting for buyer payment.",
-            'type' => 'info'
-        ]);
-
-        return redirect()->route('farmer.bids')
-            ->with('success', 'Bid accepted successfully. Order created and buyer notified to complete payment.');
+     // In FarmerController - ensure this method is correct
+public function acceptBid(Bid $bid)
+{
+    \Log::info('Accepting bid', ['bid_id' => $bid->id, 'farmer_id' => Auth::id()]);
+    
+    if ($bid->product->farmer_id !== Auth::id()) {
+        abort(403, 'Unauthorized action.');
     }
 
-    // FIXED REJECT BID METHOD
+    if ($bid->status !== 'pending') {
+        return redirect()->route('farmer.bids')
+            ->with('error', 'This bid has already been processed.');
+    }
+
+    // Use transaction for data consistency
+    return DB::transaction(function () use ($bid) {
+        try {
+            // Check product availability
+            if ($bid->product->quantity < 1) {
+                return redirect()->route('farmer.bids')
+                    ->with('error', 'Product is out of stock. Cannot accept bid.');
+            }
+
+            // Calculate delivery cost
+            $deliveryService = new DeliveryService();
+            $buyer = $bid->buyer;
+            $farmer = Auth::user();
+            $deliveryCost = $deliveryService->calculateDeliveryCost($buyer, $farmer);
+            
+            $totalAmount = $bid->amount + $deliveryCost;
+
+            \Log::info('Creating order for bid', [
+                'bid_id' => $bid->id,
+                'buyer_id' => $bid->buyer_id,
+                'product_id' => $bid->product_id,
+                'amount' => $totalAmount
+            ]);
+
+            // Create order from accepted bid
+            $order = Order::create([
+                'product_id' => $bid->product_id,
+                'buyer_id' => $bid->buyer_id,
+                'farmer_id' => Auth::id(),
+                'bid_id' => $bid->id,
+                'amount' => $totalAmount,
+                'quantity' => 1, // Default quantity for bids
+                'status' => 'pending',
+                'delivery_cost' => $deliveryCost,
+                'delivery_address' => $buyer->address,
+                'delivery_lat' => $buyer->latitude ?? -1.2921,
+                'delivery_lng' => $buyer->longitude ?? 36.8219,
+            ]);
+
+            \Log::info('Order created', ['order_id' => $order->id]);
+
+            // Update bid status and link to order
+            $bid->update([
+                'status' => 'accepted',
+                'accepted_at' => now(),
+                'order_id' => $order->id // Make sure this column exists
+            ]);
+
+            // Reject other pending bids for the same product
+            Bid::where('product_id', $bid->product_id)
+                ->where('id', '!=', $bid->id)
+                ->where('status', 'pending')
+                ->update([
+                    'status' => 'rejected',
+                    'rejected_at' => now()
+                ]);
+
+            // Update product quantity
+            $bid->product->decrement('quantity', 1);
+
+            // Mark product as unavailable if quantity reaches 0
+            if ($bid->product->quantity <= 0) {
+                $bid->product->update(['is_available' => false]);
+            }
+
+            // Notify buyer
+            Notification::create([
+                'user_id' => $bid->buyer_id,
+                'title' => 'Bid Accepted! 🎉',
+                'message' => "Your bid of Ksh " . number_format($bid->amount, 2) . 
+                           " for {$bid->product->name} has been accepted! " .
+                           "Total amount: Ksh " . number_format($totalAmount, 2) . 
+                           " (including delivery). Complete your purchase within 24 hours.",
+                'type' => 'success',
+                'data' => [
+                    'order_id' => $order->id,
+                    'action_url' => route('buyer.checkout.bid', $order),
+                    'action_text' => 'Complete Purchase Now'
+                ]
+            ]);
+
+            \Log::info('Bid acceptance completed', ['bid_id' => $bid->id, 'order_id' => $order->id]);
+
+            return redirect()->route('farmer.bids')
+                ->with('success', 'Bid accepted successfully! Order created and buyer notified to complete payment.');
+
+        } catch (\Exception $e) {
+            \Log::error('Error accepting bid: ' . $e->getMessage());
+            return redirect()->route('farmer.bids')
+                ->with('error', 'Failed to accept bid: ' . $e->getMessage());
+        }
+    });
+}    // FIXED REJECT BID METHOD
     public function rejectBid(Bid $bid)
     {
         if ($bid->product->farmer_id !== Auth::id()) {

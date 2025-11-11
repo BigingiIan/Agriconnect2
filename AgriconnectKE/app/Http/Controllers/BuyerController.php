@@ -40,7 +40,8 @@ public function cart()
     $total = 0;
 
     foreach ($cart as $productId => $item) {
-        $product = Product::find($productId);
+        // FIX: Load product with farmer relationship
+        $product = Product::with('farmer')->find($productId);
         if ($product) {
             $itemTotal = $product->price * $item['quantity'];
             $total += $itemTotal;
@@ -58,40 +59,103 @@ public function cart()
 
 public function addToCart(Request $request, Product $product)
 {
-    if (!$product->is_available || $product->quantity <= 0) {
-        return response()->json(['error' => 'Product is out of stock'], 400);
-    }
+    try {
+        // Check if user is authenticated and is a buyer
+        if (!auth()->check() || auth()->user()->role !== 'buyer') {
+            return response()->json([
+                'success' => false,
+                'error' => 'Please log in as a buyer to add items to cart'
+            ], 401);
+        }
 
-    $cart = session()->get('cart', []);
-    $quantity = $request->input('quantity', 1);
+        // Check product availability
+        if (!$product->is_available) {
+            return response()->json([
+                'success' => false,
+                'error' => 'This product is currently unavailable'
+            ], 400);
+        }
 
-    if (isset($cart[$product->id])) {
-        $cart[$product->id]['quantity'] += $quantity;
-    } else {
-        $cart[$product->id] = [
-            'product_id' => $product->id,
-            'quantity' => $quantity,
-            'added_at' => now()
-        ];
-    }
+        if ($product->quantity <= 0) {
+            return response()->json([
+                'success' => false,
+                'error' => 'Product is out of stock'
+            ], 400);
+        }
 
-    session()->put('cart', $cart);
+        $quantity = $request->input('quantity', 1);
+        
+        // Validate quantity
+        if ($quantity < 1) {
+            return response()->json([
+                'success' => false,
+                'error' => 'Quantity must be at least 1'
+            ], 400);
+        }
 
-    if ($request->wantsJson()) {
+        if ($quantity > $product->quantity) {
+            return response()->json([
+                'success' => false,
+                'error' => "Only {$product->quantity} units available"
+            ], 400);
+        }
+
+        // Get current cart from session
+        $cart = session()->get('cart', []);
+
+        // Check if product already in cart
+        if (isset($cart[$product->id])) {
+            $newQuantity = $cart[$product->id]['quantity'] + $quantity;
+            
+            if ($newQuantity > $product->quantity) {
+                return response()->json([
+                    'success' => false,
+                    'error' => "Cannot add more than available stock. You already have {$cart[$product->id]['quantity']} in cart."
+                ], 400);
+            }
+            
+            $cart[$product->id]['quantity'] = $newQuantity;
+        } else {
+            $cart[$product->id] = [
+                'product_id' => $product->id,
+                'quantity' => $quantity,
+                'added_at' => now()->toDateTimeString(),
+                'product_name' => $product->name,
+                'product_price' => $product->price,
+                'product_image' => $product->image
+            ];
+        }
+
+        // Save cart to session
+        session()->put('cart', $cart);
+
+        // Calculate total cart count
+        $cartCount = array_sum(array_column($cart, 'quantity'));
+
         return response()->json([
             'success' => true,
-            'message' => 'Product added to cart successfully!',
-            'cart_count' => $this->getCartCount()
+            'message' => "{$product->name} added to cart successfully!",
+            'cart_count' => $cartCount,
+            'product_name' => $product->name
         ]);
+
+    } catch (\Exception $e) {
+        \Log::error('Add to cart error: ' . $e->getMessage());
+        
+        return response()->json([
+            'success' => false,
+            'error' => 'Failed to add product to cart. Please try again.'
+        ], 500);
     }
-
-    return redirect()->back()->with('success', 'Product added to cart successfully!');
 }
-
 public function updateCart(Request $request, Product $product)
 {
+    $validated = $request->validate([
+        'quantity' => 'required|integer|min:1|max:' . $product->quantity
+    ]);
+
     $cart = session()->get('cart', []);
-    $quantity = $request->input('quantity', 1);
+    $quantity = $validated['quantity'];
 
     if ($quantity <= 0) {
         unset($cart[$product->id]);
@@ -103,7 +167,6 @@ public function updateCart(Request $request, Product $product)
 
     return redirect()->route('buyer.cart')->with('success', 'Cart updated successfully!');
 }
-
 public function removeFromCart(Product $product)
 {
     $cart = session()->get('cart', []);
@@ -228,28 +291,6 @@ public function purchase(Request $request, Product $product)
         ->with('success', 'Order created successfully! Proceed to checkout.');
 }
 
-public function checkout(Order $order)
-{
-    // Debug: Check if order exists and user is authenticated
-    if (!$order) {
-        abort(404, 'Order not found.');
-    }
-
-    if ($order->buyer_id !== Auth::id()) {
-        abort(403, 'Unauthorized action. This order does not belong to you.');
-    }
-
-    if ($order->status !== 'pending') {
-        return redirect()->route('buyer.orders')
-            ->with('error', 'This order has already been processed.');
-    }
-
-    // Load relationships
-    $order->load(['product', 'farmer']);
-
-    return view('buyer.checkout-single', compact('order'));
-}
-
 public function checkoutCart()
 {
     $cart = session()->get('cart', []);
@@ -264,7 +305,8 @@ public function checkoutCart()
     $buyer = Auth::user();
 
     foreach ($cart as $productId => $item) {
-        $product = Product::find($productId);
+        // FIX: Load product with farmer relationship
+        $product = Product::with('farmer')->find($productId);
         if ($product && $product->is_available && $product->quantity >= $item['quantity']) {
             $itemTotal = $product->price * $item['quantity'];
             $subtotal += $itemTotal;
@@ -290,6 +332,30 @@ public function checkoutCart()
     return view('buyer.checkout-cart', compact('cartItems', 'subtotal', 'deliveryCost', 'total'));
 }
 
+// Temporary debugging method - add this to BuyerController
+public function debugBidOrder($orderId)
+{
+    $order = Order::with(['product', 'farmer', 'bid'])->find($orderId);
+    
+    if (!$order) {
+        return response()->json(['error' => 'Order not found'], 404);
+    }
+    
+    return response()->json([
+        'order' => [
+            'id' => $order->id,
+            'status' => $order->status,
+            'bid_id' => $order->bid_id,
+            'buyer_id' => $order->buyer_id,
+            'current_user_id' => Auth::id(),
+            'amount' => $order->amount,
+            'product_available' => $order->product->is_available,
+            'product_quantity' => $order->product->quantity,
+        ],
+        'checkout_url' => route('buyer.checkout.bid', $order),
+        'is_authorized' => $order->buyer_id === Auth::id(),
+    ]);
+}
 
 public function processPayment(Request $request, Order $order)
 {
@@ -457,43 +523,74 @@ public function quickView(Product $product)
 // In BuyerController - make sure this method exists and is correct
 public function checkoutBidOrder(Order $order)
 {
+    \Log::info('Checkout bid order accessed', [
+        'order_id' => $order->id,
+        'buyer_id' => Auth::id(),
+        'order_buyer_id' => $order->buyer_id,
+        'order_status' => $order->status,
+        'bid_id' => $order->bid_id
+    ]);
+
+    // Authorization check
     if ($order->buyer_id !== Auth::id()) {
-        abort(403, 'Unauthorized action.');
+        \Log::warning('Unauthorized access to bid order', [
+            'order_id' => $order->id,
+            'user_id' => Auth::id()
+        ]);
+        abort(403, 'Unauthorized action. This order does not belong to you.');
     }
 
+    // Status validation
     if ($order->status !== 'pending') {
+        \Log::warning('Attempt to checkout non-pending bid order', [
+            'order_id' => $order->id,
+            'status' => $order->status
+        ]);
         return redirect()->route('buyer.orders')
             ->with('error', 'This order has already been processed.');
     }
 
     // Check if this is a bid order
     if (!$order->bid_id) {
+        \Log::warning('Attempt to checkout non-bid order as bid order', [
+            'order_id' => $order->id
+        ]);
         return redirect()->route('buyer.checkout', $order)
             ->with('error', 'This is not a bid order.');
     }
 
-    $order->load(['product', 'farmer', 'bid']);
-    
-    // Calculate delivery cost if not already set
+    // Load relationships
+    $order->load(['product.farmer', 'bid']);
+
+    if (!$order->bid) {
+        \Log::error('Bid not found for bid order', [
+            'order_id' => $order->id,
+            'bid_id' => $order->bid_id
+        ]);
+        return redirect()->route('buyer.orders')
+            ->with('error', 'Bid information not found for this order.');
+    }
+
+    // Ensure delivery cost is calculated
     if (!$order->delivery_cost || $order->delivery_cost == 0) {
         $deliveryService = new DeliveryService();
         $buyer = Auth::user();
-        $deliveryCost = $deliveryService->calculateDeliveryCost($buyer, $order->farmer);
+        $deliveryCost = $deliveryService->calculateDeliveryCost($buyer, $order->product->farmer);
         
-        // Recalculate total amount with delivery cost
         $totalAmount = $order->bid->amount + $deliveryCost;
+        
         $order->update([
             'delivery_cost' => $deliveryCost,
             'amount' => $totalAmount
         ]);
         
-        // Reload the order to get updated values
         $order->refresh();
     }
 
+    \Log::info('Rendering checkout bid view', ['order_id' => $order->id]);
+
     return view('buyer.checkout-bid', compact('order'));
-}
-    public function processCartCheckout(Request $request)
+}    public function processCartCheckout(Request $request)
 {
     $cart = session()->get('cart', []);
     
@@ -502,7 +599,8 @@ public function checkoutBidOrder(Order $order)
     }
 
     $validated = $request->validate([
-        'phone' => 'required|string'
+        'phone' => 'required|string',
+        'terms' => 'required|accepted'
     ]);
 
     $buyer = Auth::user();
@@ -510,7 +608,8 @@ public function checkoutBidOrder(Order $order)
     $failedProducts = [];
 
     foreach ($cart as $productId => $item) {
-        $product = Product::find($productId);
+        // FIX: Load product with farmer relationship
+        $product = Product::with('farmer')->find($productId);
         
         if (!$product || !$product->is_available || $product->quantity < $item['quantity']) {
             $failedProducts[] = $product ? $product->name : 'Unknown Product';
@@ -536,12 +635,18 @@ public function checkoutBidOrder(Order $order)
             'mpesa_receipt' => $mpesaReceipt,
             'delivery_cost' => $deliveryCost,
             'delivery_address' => $buyer->address,
-            'delivery_lat' => $buyer->latitude,
-            'delivery_lng' => $buyer->longitude,
+            'delivery_lat' => $buyer->latitude ?? -1.2921,
+            'delivery_lng' => $buyer->longitude ?? 36.8219,
+            'paid_at' => now()
         ]);
 
         // Update product quantity
         $product->decrement('quantity', $item['quantity']);
+
+        // Mark product as unavailable if quantity reaches 0
+        if ($product->quantity <= 0) {
+            $product->update(['is_available' => false]);
+        }
 
         // Assign driver
         $deliveryService->assignDriver($order);

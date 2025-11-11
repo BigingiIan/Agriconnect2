@@ -25,8 +25,6 @@
                     </thead>
                     <tbody>
                        <!-- resources/views/buyer/orders.blade.php -->
-<!-- In resources/views/buyer/orders.blade.php -->
-<!-- In resources/views/buyer/orders.blade.php -->
 @foreach($orders as $order)
 <tr>
     <td>#{{ $order->id }}</td>
@@ -41,6 +39,9 @@
             <div>
                 <strong>{{ $order->product->name }}</strong><br>
                 <small class="text-muted">by {{ $order->farmer->name }}</small>
+                @if($order->bid)
+                    <br><small class="text-warning">Bid: Ksh {{ number_format($order->bid->amount, 2) }}</small>
+                @endif
             </div>
         </div>
     </td>
@@ -64,7 +65,8 @@
     <td>
         @if($order->status == 'pending' && $order->bid_id)
             {{-- Show checkout button for pending bid orders --}}
-<a href="{{ route('buyer.checkout.bid', parameters: $order) }}" class="btn btn-success btn-sm">                <i class="fas fa-credit-card"></i> Checkout
+            <a href="{{ route('buyer.checkout.bid', $order) }}" class="btn btn-success btn-sm">
+                <i class="fas fa-credit-card"></i> Complete Purchase
             </a>
         @elseif($order->status == 'paid' || $order->status == 'shipped')
             <a href="{{ route('buyer.track-order', $order) }}" class="btn btn-info btn-sm">
@@ -74,6 +76,13 @@
             <a href="{{ route('buyer.checkout', $order) }}" class="btn btn-success btn-sm">
                 <i class="fas fa-credit-card"></i> Checkout
             </a>
+        @elseif($order->status == 'delivered')
+            <span class="badge bg-success">Delivered</span>
+            @if($order->mpesa_receipt)
+                <a href="{{ route('buyer.receipt.download', $order) }}" class="btn btn-outline-success btn-sm mt-1">
+                    <i class="fas fa-receipt"></i> Receipt
+                </a>
+            @endif
         @endif
     </td>
 </tr>

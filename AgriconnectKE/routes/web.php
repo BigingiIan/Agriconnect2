@@ -111,7 +111,8 @@ Route::middleware(['auth'])->group(function () {
         
         // Payment
         Route::post('/payment/{order}', [BuyerController::class, 'processPayment'])->name('payment');
-        
+        // Temporary debug route - remove after testing
+Route::get('/debug/bid-order/{order}', [BuyerController::class, 'debugBidOrder']);
         // Receipt download
         Route::get('/receipt/{order}/download', [BuyerController::class, 'downloadReceipt'])->name('receipt.download');
         

@@ -28,6 +28,13 @@
     </div>
 @endif
 
+@if(session('error'))
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        {{ session('error') }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+@endif
+
 <div class="row">
     <div class="col-12">
         @if(count($cartItems) > 0)
@@ -136,7 +143,8 @@
                                 <a href="{{ route('buyer.market') }}" class="btn btn-outline-success">
                                     <i class="fas fa-arrow-left"></i> Continue Shopping
                                 </a>
-                                <a href="{{ route('buyer.checkout') }}" class="btn btn-success btn-lg">
+                                {{-- FIXED: Use checkout.cart route --}}
+                                <a href="{{ route('buyer.checkout.cart') }}" class="btn btn-success btn-lg">
                                     <i class="fas fa-credit-card"></i> Proceed to Checkout
                                 </a>
                             </div>
